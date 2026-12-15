@@ -109,7 +109,11 @@ export async function collect(
   // El DMARC y PageSpeed no dependen del HTML, así que van en paralelo con
   // la descarga. Ninguna de las tres rechaza: cada una devuelve su fallo.
   const [resultadoFetch, dmarcEntrada, velocidad] = await Promise.all([
-    fetchSite(inputUrl),
+    // soloPublico: el sitio lo escribe cualquiera en el form público, así que
+    // no es más confiable que una URL elegida por el modelo. Sin esto, cargar
+    // "http://169.254.169.254" o "http://10.0.0.5" hacía que el servidor le
+    // pegara a su propia red.
+    fetchSite(inputUrl, { soloPublico: true }),
     dominioEntrada ? checkDmarc(dominioEntrada) : Promise.resolve(null),
     opciones.pageSpeed ?? pageSpeed(inputUrl),
   ]);

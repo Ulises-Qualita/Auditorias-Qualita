@@ -19,6 +19,13 @@ export function BotonGoogle() {
     setEnviando(true);
     const supabase = createClient();
 
+    // Antes de arrancar, se descarta cualquier sesión que haya quedado en el
+    // browser (vencida, o de otra app en el mismo localhost). signOut espera a
+    // que el cliente termine de inicializarse, así que una renovación fallida
+    // de esa sesión ya no puede correr en paralelo y borrar el code verifier
+    // que signInWithOAuth guarda abajo. `local`: no toca otras sesiones.
+    await supabase.auth.signOut({ scope: "local" });
+
     const { error } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {

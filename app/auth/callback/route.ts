@@ -22,6 +22,8 @@ export async function GET(request: Request) {
   // Google puede volver con error (usuario canceló, consent denegado) o sin
   // code si alguien entra a mano a la URL.
   if (!code) {
+    // Supabase devuelve su motivo en la query (error / error_description).
+    console.error("[auth/callback] sin code:", searchParams.get("error"), searchParams.get("error_description"));
     return NextResponse.redirect(`${origin}/login?error=oauth`);
   }
 
@@ -29,6 +31,9 @@ export async function GET(request: Request) {
 
   const { error } = await supabase.auth.exchangeCodeForSession(code);
   if (error) {
+    // Solo el motivo, nunca el code ni cookies: deja ver en los logs por qué
+    // falló un ingreso (verifier ausente, código vencido o ya usado, etc.).
+    console.error("[auth/callback] exchange falló:", error.code ?? error.name, error.status ?? "", error.message);
     return NextResponse.redirect(`${origin}/login?error=oauth`);
   }
 

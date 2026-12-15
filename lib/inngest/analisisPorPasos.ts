@@ -268,8 +268,9 @@ export async function analizarPorPasos(
         fallo(`La respuesta no cumple el esquema tras ${correcciones} correcciones: ${evaluado.error}`),
       );
     }
-    // La corrección también se paga: si no entra en el tope, se corta acá.
-    const permiso = permisoGasto(uso(), topeUsd);
+    // La corrección también se paga: si no entra en el tope, se corta acá. El
+    // tope es por diagnóstico, así que cuenta lo de corridas anteriores.
+    const permiso = permisoGasto(uso(), topeUsd, previo);
     if (permiso === "cortar") return cerrar(step, "guardar", prep, () => fallo(ERROR_TOPE_GASTO(topeUsd)));
     if (permiso === "cerrar") cerrando = true;
 

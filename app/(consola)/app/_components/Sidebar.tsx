@@ -40,6 +40,7 @@ export function Sidebar({
 
   const cuenta: Item[] = [
     { href: "/app/configuracion", label: "Configuración", icono: <IconoConfig /> },
+    { href: "/app/mails", label: "Prueba de mails", icono: <IconoMail /> },
   ];
 
   /** `/app` solo está activo en su propia ruta; el resto matchea el prefijo
@@ -157,6 +158,15 @@ function IconoCompetencia() {
       <circle cx="12" cy="12" r="9" />
       <circle cx="12" cy="12" r="5" />
       <circle cx="12" cy="12" r="1" />
+    </svg>
+  );
+}
+
+function IconoMail() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 7l9 6 9-6" />
     </svg>
   );
 }

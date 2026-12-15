@@ -26,7 +26,11 @@ const MAX_INTENTOS = 360;
 /** Pausa con todo en verde antes de ir al informe, para que el cierre se vea. */
 const PAUSA_LISTO_MS = 900;
 
-type Estado = "esperando" | "listo" | "fallido" | "demorado";
+/** 404 seguidos antes de dar el diagnóstico por inexistente. Más de uno: el
+ *  primer status puede llegar antes de que la fila sea visible. */
+const MAX_NO_ENCONTRADO = 3;
+
+type Estado = "esperando" | "listo" | "fallido" | "demorado" | "inexistente";
 
 export function PollingAnalizando({
   id,
@@ -48,6 +52,7 @@ export function PollingAnalizando({
     const controlador = new AbortController();
     let intervalo: ReturnType<typeof setInterval> | null = null;
     let intentos = 0;
+    let noEncontrado = 0;
     let terminado = false;
     let redireccion: ReturnType<typeof setTimeout> | null = null;
 
@@ -79,7 +84,19 @@ export function PollingAnalizando({
           cache: "no-store",
           signal: controlador.signal,
         });
-        if (!respuesta.ok) return; // 404 o error transitorio: reintentamos
+        if (respuesta.status === 404) {
+          // Un link mal copiado o un id inventado: sin esto la pantalla
+          // mostraba "analizando" durante media hora.
+          noEncontrado += 1;
+          if (noEncontrado >= MAX_NO_ENCONTRADO) {
+            terminado = true;
+            frenar();
+            setEstado("inexistente");
+          }
+          return;
+        }
+        if (!respuesta.ok) return; // error transitorio: reintentamos
+        noEncontrado = 0;
         cuerpo = await respuesta.json();
       } catch {
         // Corte de red o unmount: que siga el intervalo, no rompemos la pantalla.
@@ -149,6 +166,15 @@ export function PollingAnalizando({
 
   if (estado === "fallido") {
     return <PantallaSinInforme />;
+  }
+
+  if (estado === "inexistente") {
+    return (
+      <PantallaSinInforme titulo="No encontramos este diagnóstico">
+        Revisá que el link esté completo. Si lo generaste hace poco y no te llegó el mail,
+        escribinos por WhatsApp y lo buscamos.
+      </PantallaSinInforme>
+    );
   }
 
   if (estado === "demorado") {

@@ -48,8 +48,15 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    const login = new URL("/login", request.url);
-    return NextResponse.redirect(login);
+    // Si había una sesión vencida, getUser() intentó renovarla, falló y le
+    // pidió al browser borrar esas cookies (están en `response`). Hay que
+    // pasarlas a la redirección: si no, la sesión vieja sigue en el browser,
+    // el cliente de /login la intenta renovar mientras arranca el OAuth, y al
+    // fallar borra también el code verifier recién guardado → el callback no
+    // puede canjear el código y el primer ingreso falla.
+    const redireccion = NextResponse.redirect(new URL("/login", request.url));
+    for (const cookie of response.cookies.getAll()) redireccion.cookies.set(cookie);
+    return redireccion;
   }
 
   // Devolver ESTA respuesta y no una nueva: acá viven las cookies del token

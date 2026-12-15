@@ -126,6 +126,12 @@ export async function POST(req: Request) {
     .single();
 
   if (diagError) {
+    // Sin esto la empresa queda huérfana y su email, tomado por el índice
+    // único: el reintento del form chocaba con un 409 para siempre.
+    const { error: borrarError } = await supabase.from("companies").delete().eq("id", company.id);
+    if (borrarError) {
+      console.error(`[diagnostics] empresa ${company.id} quedó sin diagnóstico:`, borrarError.message);
+    }
     return NextResponse.json({ error: "No se pudo crear el diagnóstico" }, { status: 500 });
   }
 

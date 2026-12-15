@@ -33,17 +33,27 @@ export type ResultadoMail =
  *  segunda: se devuelve como `enviado: false` y queda en el log del step. */
 export class ErrorMailTransitorio extends Error {}
 
-export async function enviarInformeListo(diagnosticId: string): Promise<ResultadoMail> {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const remitente = process.env.EMAIL_FROM?.trim();
-  const appUrl = process.env.APP_URL?.trim().replace(/\/+$/, "");
+/** Qué falta para poder mandar mails. Lista vacía = está todo. Solo nombres
+ *  de variables, nunca sus valores: lo muestra la consola. */
+export function configuracionFaltante(): string[] {
+  return [
+    !process.env.RESEND_API_KEY?.trim() && "RESEND_API_KEY",
+    !process.env.EMAIL_FROM?.trim() && "EMAIL_FROM",
+    !process.env.APP_URL?.trim() && "APP_URL",
+  ].filter((v): v is string => Boolean(v));
+}
 
-  if (!apiKey || !remitente || !appUrl) {
-    const faltan = [
-      !apiKey && "RESEND_API_KEY",
-      !remitente && "EMAIL_FROM",
-      !appUrl && "APP_URL",
-    ].filter(Boolean);
+function configuracion() {
+  return {
+    apiKey: process.env.RESEND_API_KEY?.trim() ?? "",
+    remitente: process.env.EMAIL_FROM?.trim() ?? "",
+    appUrl: process.env.APP_URL?.trim().replace(/\/+$/, "") ?? "",
+  };
+}
+
+export async function enviarInformeListo(diagnosticId: string): Promise<ResultadoMail> {
+  const faltan = configuracionFaltante();
+  if (faltan.length > 0) {
     console.warn(`[email] no se envía el informe de ${diagnosticId}: falta ${faltan.join(", ")}`);
     return { enviado: false, motivo: `Falta configurar ${faltan.join(", ")}` };
   }
@@ -51,7 +61,56 @@ export async function enviarInformeListo(diagnosticId: string): Promise<Resultad
   const datos = await cargarDatos(diagnosticId);
   if ("motivo" in datos) return { enviado: false, motivo: datos.motivo };
 
+  const { appUrl } = configuracion();
   const contenido = armarMail({ ...datos, link: `${appUrl}/d/${datos.token}` });
+  // Un mail por diagnóstico: si Inngest reintenta el step, Resend reconoce la
+  // clave y no lo manda de nuevo.
+  const resultado = await mandar(datos.email, contenido, `informe-listo-${diagnosticId}`);
+  if (!resultado.enviado) console.error(`[email] informe ${diagnosticId}: ${resultado.motivo}`);
+  return resultado;
+}
+
+/** El mismo mail que recibe un cliente, con una auditoría ficticia
+ *  (/d/ejemplo). Lo usa la solapa "Prueba de mails" de la consola. A
+ *  diferencia del real, los fallos de red no se reintentan: vuelven como
+ *  `enviado: false` para mostrarlos en pantalla. */
+export async function enviarMailDePrueba(
+  para: string,
+  ejemplo: { empresa: string; score: number | null },
+): Promise<ResultadoMail> {
+  const faltan = configuracionFaltante();
+  if (faltan.length > 0) return { enviado: false, motivo: `Falta configurar ${faltan.join(", ")}` };
+
+  const { appUrl } = configuracion();
+  const contenido = armarMail({
+    email: para,
+    contacto: null,
+    empresa: ejemplo.empresa,
+    token: "ejemplo",
+    score: ejemplo.score,
+    link: `${appUrl}/d/ejemplo`,
+  });
+  // Clave única por envío: con una fija, Resend descartaría las pruebas
+  // repetidas durante 24 h y no se sabría si el envío anda.
+  try {
+    return await mandar(
+      para,
+      { ...contenido, asunto: `[Prueba] ${contenido.asunto}` },
+      `prueba-${crypto.randomUUID()}`,
+    );
+  } catch (error) {
+    return { enviado: false, motivo: error instanceof Error ? error.message : "Error de red" };
+  }
+}
+
+/** La llamada a Resend. Tira ErrorMailTransitorio ante red caída, 429 o 5xx;
+ *  cualquier otro rechazo vuelve como `enviado: false` con el motivo. */
+async function mandar(
+  para: string,
+  contenido: { asunto: string; html: string; texto: string },
+  idempotencia: string,
+): Promise<ResultadoMail> {
+  const { apiKey, remitente } = configuracion();
 
   let respuesta: Response;
   try {
@@ -60,13 +119,11 @@ export async function enviarInformeListo(diagnosticId: string): Promise<Resultad
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
-        // Un mail por diagnóstico: si Inngest reintenta el step, Resend
-        // reconoce la clave y no lo manda de nuevo.
-        "Idempotency-Key": `informe-listo-${diagnosticId}`,
+        "Idempotency-Key": idempotencia,
       },
       body: JSON.stringify({
         from: remitente,
-        to: [datos.email],
+        to: [para],
         reply_to: RESPONDER_A,
         subject: contenido.asunto,
         html: contenido.html,
@@ -88,9 +145,10 @@ export async function enviarInformeListo(diagnosticId: string): Promise<Resultad
     | null;
 
   if (!respuesta.ok) {
-    const motivo = `Resend rechazó el envío (${respuesta.status}): ${cuerpo?.message ?? "sin detalle"}`;
-    console.error(`[email] informe ${diagnosticId}: ${motivo}`);
-    return { enviado: false, motivo };
+    return {
+      enviado: false,
+      motivo: `Resend rechazó el envío (${respuesta.status}): ${cuerpo?.message ?? "sin detalle"}`,
+    };
   }
 
   return { enviado: true, id: cuerpo?.id ?? null };

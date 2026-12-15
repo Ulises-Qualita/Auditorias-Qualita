@@ -171,8 +171,10 @@ async function leerConTope(respuesta: Response): Promise<string | null> {
       const { done, value } = await lector.read();
       if (done) break;
       if (!value) continue;
-      leidos += value.byteLength;
-      partes.push(decodificador.decode(value, { stream: true }));
+      // Un solo chunk puede traer más que el tope: se recorta, no se lee entero.
+      const pedazo = value.subarray(0, MAX_BYTES - leidos);
+      leidos += pedazo.byteLength;
+      partes.push(decodificador.decode(pedazo, { stream: true }));
       if (leidos >= MAX_BYTES) break;
     }
     partes.push(decodificador.decode());
@@ -209,7 +211,10 @@ async function destinoBloqueado(url: URL): Promise<string | null> {
 }
 
 function esIpPrivada(ip: string): boolean {
-  const v4 = ip.startsWith("::ffff:") ? ip.slice(7) : ip;
+  // Una IPv6 puede llevar una IPv4 adentro (mapeada, compatible o NAT64), y la
+  // URL la reescribe en hexa: [::ffff:127.0.0.1] llega como ::ffff:7f00:1. Se
+  // juzga por la IPv4 que esconde.
+  const v4 = isIP(ip) === 6 ? ipv4Embebida(ip) ?? ip : ip;
   if (isIP(v4) === 4) {
     const [a, b] = v4.split(".").map(Number);
     return (
@@ -233,6 +238,35 @@ function esIpPrivada(ip: string): boolean {
     v6.startsWith("fe80") ||
     v6.startsWith("ff")
   );
+}
+
+/** La IPv4 que lleva adentro una IPv6, o null si no lleva ninguna:
+ *  ::ffff:a.b.c.d (mapeada), ::a.b.c.d (compatible, obsoleta) y
+ *  64:ff9b::a.b.c.d (NAT64), en notación con puntos o en hexa. */
+function ipv4Embebida(ip: string): string | null {
+  let texto = ip.toLowerCase();
+  // La cola con puntos pasa a dos grupos hexa para expandir de un solo modo.
+  const conPuntos = texto.match(/^(.*:)(\d+\.\d+\.\d+\.\d+)$/);
+  if (conPuntos) {
+    const [a, b, c, d] = conPuntos[2].split(".").map(Number);
+    texto = `${conPuntos[1]}${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
+  }
+
+  const [cabeza, cola] = texto.split("::");
+  const izq = cabeza ? cabeza.split(":") : [];
+  const der = cola ? cola.split(":") : [];
+  const relleno = texto.includes("::") ? Array(8 - izq.length - der.length).fill("0") : [];
+  const grupos = [...izq, ...relleno, ...der].map((g) => Number.parseInt(g, 16));
+  if (grupos.length !== 8 || grupos.some((g) => Number.isNaN(g))) return null;
+
+  const ceros = (desde: number, hasta: number) => grupos.slice(desde, hasta).every((g) => g === 0);
+  const mapeada = ceros(0, 5) && grupos[5] === 0xffff;
+  const compatible = ceros(0, 6);
+  const nat64 = grupos[0] === 0x64 && grupos[1] === 0xff9b && ceros(2, 6);
+  if (!mapeada && !compatible && !nat64) return null;
+
+  const [alto, bajo] = [grupos[6], grupos[7]];
+  return `${alto >> 8}.${alto & 0xff}.${bajo >> 8}.${bajo & 0xff}`;
 }
 
 function describirError(error: unknown): string {

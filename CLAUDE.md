@@ -23,7 +23,13 @@ npm run lint    # eslint (flat config; sin argumentos, lint del repo entero)
 porque nadie toma el evento. En local no hace falta ninguna key; el dashboard con los
 eventos, las corridas y los reintentos está en http://localhost:8288.
 
-No hay framework de tests configurado todavía. Si se agrega uno, documentar acá cómo correr un test suelto.
+Tests con Vitest (`vitest.config.mts`, archivos en `tests/`). No salen a la red ni tocan la base: Supabase, Inngest y `fetch` se reemplazan con `vi.mock` / `vi.stubGlobal` (`tests/helpers/supabase.ts` arma un cliente falso). Van en Vitest 4 y no en 5 porque el 5 pide `@types/node` ≥ 22.
+
+```bash
+npm test                                   # toda la suite
+npx vitest run tests/fetchSite.test.ts     # un archivo
+npx vitest run -t "soloPublico"            # por nombre de test
+```
 
 Probar el route handler a mano:
 

@@ -240,7 +240,7 @@ export async function prepararAnalisis(
     // 1. Diagnóstico + empresa, y a 'analyzing' para que el polling lo vea.
     const { data: diagnostico, error: errorCarga } = await supabase
       .from("diagnostics")
-      .select("id, company_id, companies(name, website, industry, province)")
+      .select("id, status, company_id, companies(name, website, industry, province)")
       .eq("id", diagnosticId)
       .single();
 
@@ -257,6 +257,19 @@ export async function prepararAnalisis(
           ? `No se encontró el diagnóstico ${diagnosticId}`
           : `No se pudo leer el diagnóstico ${diagnosticId}: ${errorCarga.message}`,
         retriable: !noExiste,
+      };
+    }
+
+    // Un diagnóstico ya terminado no se vuelve a analizar: un evento repetido
+    // (Inngest entrega al menos una vez, o un replay desde su dashboard)
+    // pisaba el informe —incluso uno ya revisado y enviado— y volvía a pagar
+    // el análisis. Para rehacerlo, la consola lo pasa antes a 'pending'.
+    if (diagnostico.status === "preliminary" || diagnostico.status === "sent") {
+      return {
+        ok: false,
+        diagnosticId,
+        error: `El diagnóstico ${diagnosticId} ya está en '${diagnostico.status}': no se vuelve a analizar`,
+        retriable: false,
       };
     }
 
