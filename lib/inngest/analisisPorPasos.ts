@@ -23,6 +23,7 @@ import {
   type Preparacion,
   type RunAnalysisResult,
 } from "@/lib/analysis/analyze";
+import { configEsfuerzo } from "@/lib/analysis/modelos";
 import type { PageSpeedFacts } from "@/lib/analysis/collectors/pageSpeed";
 import {
   acumularUso,
@@ -164,6 +165,7 @@ export async function analizarPorPasos(
         // pedirAnalisis en analyze.ts).
         cache_control: { type: "ephemeral" },
         ...(cerrando ? { tool_choice: { type: "none" } } : {}),
+        ...configEsfuerzo(conversacion.modelo),
       } as never,
     })) as unknown as Anthropic.Message;
     respuestas.push(respuesta);

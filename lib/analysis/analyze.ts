@@ -9,6 +9,7 @@ import { pageSpeed, sinMedicion, type PageSpeedFacts } from "./collectors/pageSp
 import { acumularUso, permisoGasto, topeUsdAuditoria, usoInicial, type UsoAnalisis } from "./costo";
 import { buildMockOutput, MOCK_ANALYSIS_VERSION } from "./mock";
 import { modeloDeAnalisis } from "./modelo";
+import { configEsfuerzo } from "./modelos";
 import { buildSystemPrompt, buildUserMessage, type CompanyForAnalysis } from "./prompt";
 import { analysisOutput, type AnalysisOutput } from "./schema";
 import { computeScores } from "./score";
@@ -819,6 +820,7 @@ async function pedirAnalisis(
           messages: mensajes,
           tools: herramientasLlamada,
           ...(cerrando ? { tool_choice: { type: "none" as const } } : {}),
+          ...configEsfuerzo(model),
           // Caché automático: marca el último bloque del pedido, así que las
           // vueltas internas de la búsqueda y las llamadas siguientes releen el
           // contexto ya leído al 10% del precio. Sin esto, una corrida releyó

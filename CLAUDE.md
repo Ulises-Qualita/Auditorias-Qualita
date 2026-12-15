@@ -35,9 +35,7 @@ curl -X POST http://localhost:3000/api/diagnostics \
 
 ## Estado real del repo (leer antes de tocar nada)
 
-- `package.json` ya está al día: `@supabase/supabase-js`, `@supabase/ssr`, `zod`, `@anthropic-ai/sdk`, `cheerio` e `inngest` están en `dependencies` e instalados. `npm run build` pasa limpio.
 - La identidad de Qualita **ya está aplicada**: `app/layout.tsx` carga Unbounded + DM Sans y `app/globals.css` tiene los tokens de la marca (con el puente `@theme` que habilita `bg-navy`, `text-tinta`, `border-linea`, etc.). El scaffold de create-next-app se fue: `app/page.tsx` ya no existe y la home vive en `app/(cliente)/page.tsx`, dentro del route group, para heredar el header de marca.
-- El mockup visual está en `design/qualita-boceto.html` (AGENTS.md lo nombra `qualita-plataforma-completa.html`; el archivo real es el primero).
 - `.env.local` existe y está gitignoreado (`.env*`). Variables: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`, `ANALYSIS_MODE` (`live` para llamar a Claude; sin ella, mock), `WEBSEARCH_MAX_USES` (tope de búsquedas web por auditoría; sin ella rige el default del código, en 0 se apaga), `AUDITORIA_MAX_USD` (tope de gasto en dólares por diagnóstico, sumando reprocesos; sin ella, 4 — ver `permisoGasto` en `lib/analysis/costo.ts`), `PAGESPEED_API_KEY`, y para el mail del informe `RESEND_API_KEY`, `EMAIL_FROM` y `APP_URL`. Sin las tres del mail, el análisis corre igual y el step `email` devuelve `enviado: false`. En producción, además, `INNGEST_EVENT_KEY` e `INNGEST_SIGNING_KEY`.
 
 ## Arquitectura
