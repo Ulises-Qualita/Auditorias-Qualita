@@ -22,7 +22,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
  *    fuera de un request, así que no hay `origin` del que sacarla. */
 
 const ENDPOINT = "https://api.resend.com/emails";
-const RESPONDER_A = "hola@qualita.studio";
+/** Grupo de Google: reparte las respuestas entre el equipo. */
+const RESPONDER_A = "auditorias@qualita.studio";
 
 export type ResultadoMail =
   | { enviado: true; id: string | null }
