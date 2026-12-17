@@ -37,14 +37,19 @@ export type FetchSiteOptions = {
    *  de la nube. Sin esto, un texto que el modelo leyó en una página podría
    *  hacer que el servidor le pegue a su propia red. */
   soloPublico?: boolean;
+  /** Qué content-type se acepta. Por defecto, HTML; el recorrido del sitio lo
+   *  abre para leer robots.txt y el sitemap. */
+  tipos?: RegExp;
 };
+
+const TIPO_HTML = /text\/html|application\/xhtml/i;
 
 /** Saltos de redirect que se siguen a mano en modo `soloPublico`. */
 const MAX_REDIRECTS = 5;
 
 export async function fetchSite(
   url: string,
-  { soloPublico = false }: FetchSiteOptions = {},
+  { soloPublico = false, tipos = TIPO_HTML }: FetchSiteOptions = {},
 ): Promise<FetchSiteResult> {
   const vacio: FetchSiteResult = {
     ok: false,
@@ -127,7 +132,7 @@ export async function fetchSite(
       };
     }
 
-    if (contentType && !/text\/html|application\/xhtml/i.test(contentType)) {
+    if (contentType && !tipos.test(contentType)) {
       return {
         ...vacio,
         ...base,

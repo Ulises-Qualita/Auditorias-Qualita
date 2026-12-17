@@ -62,6 +62,7 @@ const FACTS_EJEMPLO: SiteFacts = {
     googleAdsConversion: false,
     universalAnalyticsLegacy: false,
     ids: ["G-EJEMPLO123"],
+    metaPixelIds: [],
     algunTagPresente: true,
     viaGtm: null,
     contenedoresGtm: [],
@@ -88,6 +89,7 @@ const FACTS_EJEMPLO: SiteFacts = {
     mailPublicado: false,
     mails: [],
     whatsapp: true,
+    whatsappNumeros: [],
     formulario: false,
     formulariosTotal: 0,
     formulariosSinForm: 0,
@@ -105,6 +107,7 @@ const FACTS_EJEMPLO: SiteFacts = {
     record: null,
     error: null,
   },
+  recorrido: null,
   pageSpeed: {
     disponible: false,
     strategy: "mobile",

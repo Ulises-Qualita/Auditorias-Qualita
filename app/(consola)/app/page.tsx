@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 
 import { ESTADOS_LEAD, ESTADO_LEAD, colorScore, fechaRelativa } from "@/lib/consola/leads";
 import {
@@ -18,6 +19,7 @@ import {
   Vacio,
 } from "./_components/ui";
 import { gastoGlobal } from "@/lib/consola/costos";
+import { AvisosProveedores } from "./_components/AvisosProveedores";
 import { GastoApi } from "./_components/Costos";
 import { FaviconEmpresa } from "./_components/FaviconEmpresa";
 
@@ -49,6 +51,11 @@ export default async function PanelPage() {
         desc="Resumen del workspace y lo que entró por autodiagnóstico."
         accion={<BotonSecundario href="/app/diagnosticos">Ver autodiagnósticos</BotonSecundario>}
       />
+
+      {/* Le pregunta a los proveedores: el panel no los espera. */}
+      <Suspense fallback={null}>
+        <AvisosProveedores />
+      </Suspense>
 
       {conteos.nuevo > 0 ? (
         <div

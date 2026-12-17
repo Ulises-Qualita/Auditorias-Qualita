@@ -97,6 +97,7 @@ export const facts = z.looseObject({
       googleAdsConversion: z.boolean().nullish(),
       universalAnalyticsLegacy: z.boolean().nullish(),
       ids: z.array(z.string()).nullish(),
+      metaPixelIds: z.array(z.string()).nullish(),
       algunTagPresente: z.boolean().nullish(),
     })
     .nullish(),
@@ -178,6 +179,86 @@ export const facts = z.looseObject({
         })
         .nullish(),
       motivo: z.string().nullish(),
+    })
+    .nullish(),
+
+  // Desde collect-1.6.0. Los informes anteriores no lo traen.
+  recorrido: z
+    .looseObject({
+      paginasLeidas: z.number(),
+      cortado: z.boolean(),
+      dominios: z.array(
+        z.looseObject({
+          dominio: z.string(),
+          relacion: z.enum(["principal", "mismo_sistema", "enlace_mutuo", "solo_enlazado"]),
+          evidencia: z.string().nullish(),
+          abierto: z.boolean(),
+          error: z.string().nullish(),
+          ga4: z.array(z.string()),
+          ga4EnTagManager: z.array(z.string()),
+          gtm: z.array(z.string()),
+          ads: z.array(z.string()),
+          pixeles: z.array(z.string()),
+          pixelesEnTagManager: z.array(z.string()),
+          whatsapp: z.array(z.string()),
+          tagManagerSinLeer: z.boolean(),
+          paginas: z.array(z.looseObject({ url: z.string() })),
+        }),
+      ),
+      enlacesRotos: z.array(z.looseObject({ url: z.string(), desde: z.string(), motivo: z.string() })),
+      patrones: z.looseObject({ sinH1: z.number(), sinDescripcion: z.number() }),
+      medicion: z.looseObject({
+        sitiosComparados: z.number(),
+        ga4Separadas: z.boolean(),
+        pixelesSeparados: z.boolean(),
+        ga4Distintas: z.number(),
+        pixelesDistintos: z.number(),
+        whatsappDistintos: z.number(),
+      }),
+    })
+    .nullish(),
+
+  // Desde analysis-2.5.0.
+  mercado: z
+    .looseObject({
+      googleAds: z.looseObject({
+        estado: z.string(),
+        motivo: z.string().nullish(),
+        fuente: z.string().nullish(),
+        ultimos30: z.number().nullish(),
+        historicos: z.number().nullish(),
+        anunciante: z.string().nullish(),
+      }),
+      metaAds: z.looseObject({
+        estado: z.string(),
+        motivo: z.string().nullish(),
+        fuente: z.string().nullish(),
+        activos: z.number().nullish(),
+        pagina: z.string().nullish(),
+      }),
+      ficha: z.looseObject({
+        estado: z.string(),
+        motivo: z.string().nullish(),
+        fuente: z.string().nullish(),
+        rating: z.number().nullish(),
+        resenas: z.number().nullish(),
+      }),
+      // Desde mercado-1.1.0.
+      marca: z
+        .looseObject({
+          estado: z.string(),
+          motivo: z.string().nullish(),
+          busquedas: z.array(
+            z.looseObject({
+              termino: z.string(),
+              estado: z.string(),
+              anunciantes: z.array(
+                z.looseObject({ nombre: z.string(), dominio: z.string(), propio: z.boolean(), aSitioPropio: z.boolean().nullish(), nombra: z.boolean() }),
+              ),
+            }),
+          ),
+        })
+        .nullish(),
     })
     .nullish(),
 

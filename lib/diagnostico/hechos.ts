@@ -2,6 +2,7 @@ import "server-only";
 
 import { z } from "zod";
 
+import { numeroCanonico } from "@/lib/analysis/fragmentacion";
 import { facts as factsSchema } from "@/lib/consola/facts";
 import { TEXTOS_MEJORAS } from "./mejorasPageSpeed";
 
@@ -53,6 +54,34 @@ export type HechosInforme = {
   /** PageSpeed. null si no se midió (sin key, falló o informe anterior a
    *  collect-1.5.0): la lámina no se muestra, no se muestra vacía. */
   velocidad: VelocidadInforme | null;
+  /** Cuántas páginas leyó el recorrido. null en informes anteriores. */
+  paginasRecorridas: number | null;
+  /** La medición sitio por sitio, en cantidades. null si la empresa tiene un
+   *  solo sitio: la lámina no se dibuja. */
+  sitios: SitiosInforme | null;
+  /** Quién anuncia en Google al buscar a la empresa por su nombre, solo con
+   *  las búsquedas que se pudieron hacer. null si no se hizo ninguna. */
+  marca: MarcaInforme | null;
+  /** Qué les falta a las páginas leídas del sitio principal. null si se
+   *  leyeron muy pocas para decir algo. */
+  paginas: { leidas: number; sinDescripcion: number; sinH1: number } | null;
+};
+
+/** Solo cantidades: los ids de las cuentas y los números quedan en la consola. */
+export type MarcaInforme = Array<{
+  termino: string;
+  ajenos: Array<{ nombre: string; aSitioPropio: boolean }>;
+  cubre: boolean;
+}>;
+
+export type SitiosInforme = {
+  filas: Array<{ dominio: string; analytics: number; pixeles: number; googleAds: number; whatsapp: number }>;
+  totales: { analytics: number; pixeles: number; whatsapp: number };
+  /** Por cada cuenta distinta, en cuáles de las `filas` está. Sin decir cuál
+   *  es: primero las que están en más sitios. */
+  cuentas: Record<"analytics" | "pixeles" | "googleAds" | "whatsapp", boolean[][]>;
+  analyticsSeparadas: boolean;
+  pixelesSeparados: boolean;
 };
 
 export type CategoriaVelocidad = "rendimiento" | "accesibilidad" | "practicas" | "seo";
@@ -100,6 +129,75 @@ export function extraerHechos(raw: unknown): HechosInforme | null {
           }
         : null,
     velocidad: proyectarVelocidad(f.pageSpeed),
+    paginasRecorridas: f.recorrido?.paginasLeidas ?? null,
+    sitios: proyectarSitios(f.recorrido),
+    paginas: proyectarPaginas(f.recorrido),
+    marca: proyectarMarca(f.mercado?.marca),
+  };
+}
+
+/** Cuántos sitios entran en la lámina. */
+const SITIOS_EN_INFORME = 7;
+
+function proyectarMarca(
+  marca: NonNullable<z.infer<typeof factsSchema>["mercado"]>["marca"],
+): HechosInforme["marca"] {
+  const hechas = (marca?.busquedas ?? []).filter((b) => b.estado !== "no_consultado");
+  if (hechas.length === 0) return null;
+  return hechas.map((b) => ({
+    termino: b.termino,
+    ajenos: b.anunciantes.filter((a) => !a.propio).map((a) => ({ nombre: a.nombre, aSitioPropio: a.aSitioPropio ?? false })),
+    cubre: b.anunciantes.some((a) => a.propio),
+  }));
+}
+
+/** Con menos páginas que estas, "3 de 4" no describe un sitio. */
+const MIN_PAGINAS = 6;
+
+function proyectarPaginas(r: z.infer<typeof factsSchema>["recorrido"]): HechosInforme["paginas"] {
+  const paginas = r?.dominios.find((d) => d.relacion === "principal")?.paginas ?? [];
+  if (paginas.length < MIN_PAGINAS) return null;
+  return {
+    leidas: paginas.length,
+    sinDescripcion: paginas.filter((p) => !p.descripcion).length,
+    sinH1: paginas.filter((p) => p.h1Total === 0).length,
+  };
+}
+
+function proyectarSitios(r: z.infer<typeof factsSchema>["recorrido"]): SitiosInforme | null {
+  // Solo los que tienen prueba de ser de la empresa: un sitio enlazado puede
+  // ser de un socio, y no va en un informe como si fuera propio.
+  const propios = (r?.dominios ?? []).filter(
+    (d) => d.relacion === "principal" || d.relacion === "mismo_sistema",
+  );
+  if (!r || propios.length < 2) return null;
+  const enInforme = propios.slice(0, SITIOS_EN_INFORME);
+  const cuentasDe = (ids: (d: (typeof propios)[number]) => string[]) =>
+    [...new Set(enInforme.flatMap(ids))]
+      .map((id) => enInforme.map((d) => ids(d).includes(id)))
+      .sort((x, y) => y.filter(Boolean).length - x.filter(Boolean).length);
+  return {
+    cuentas: {
+      analytics: cuentasDe((d) => d.ga4),
+      pixeles: cuentasDe((d) => d.pixeles),
+      googleAds: cuentasDe((d) => d.ads),
+      // El mismo número se escribe con y sin el 9: es uno solo.
+      whatsapp: cuentasDe((d) => d.whatsapp.map(numeroCanonico)),
+    },
+    filas: enInforme.map((d) => ({
+      dominio: d.dominio,
+      analytics: d.ga4.length,
+      pixeles: d.pixeles.length,
+      googleAds: d.ads.length,
+      whatsapp: d.whatsapp.length,
+    })),
+    totales: {
+      analytics: r.medicion.ga4Distintas,
+      pixeles: r.medicion.pixelesDistintos,
+      whatsapp: r.medicion.whatsappDistintos,
+    },
+    analyticsSeparadas: r.medicion.ga4Separadas,
+    pixelesSeparados: r.medicion.pixelesSeparados,
   };
 }
 

@@ -8,6 +8,7 @@ import {
   type LecturaInforme,
 } from "@/lib/diagnostico/results";
 import type { HechosInforme } from "@/lib/diagnostico/hechos";
+import { conteoBusquedas } from "./Graficos";
 import {
   Alcance,
   Captacion,
@@ -68,7 +69,18 @@ export function Informe({
   // simplemente tiene menos láminas. Nunca una lámina con relleno. La
   // numeración se hace después de filtrar, así el pie no saltea números.
   const laminas: Array<[string, (pg: number) => React.ReactNode] | null> = [
-    ["alcance", (pg) => <Alcance empresa={empresa} pg={pg} conclusion={results.conclusiones?.alcance ?? null} />],
+    [
+      "alcance",
+      (pg) => (
+        <Alcance
+          empresa={empresa}
+          pg={pg}
+          conclusion={results.conclusiones?.alcance ?? null}
+          canales={canalesDeEntrada(results)}
+          sitios={hechos?.sitios ?? null}
+        />
+      ),
+    ],
     activosConNumero(results.activos).length > 0
       ? [
           "partida",
@@ -89,30 +101,20 @@ export function Informe({
     results.home
       ? [
           "home",
-          (pg) => (
-            <Home
-              empresa={empresa}
-              pg={pg}
-              bloque={results.home!}
-              busquedas={(results.seo?.rankings ?? []).map((ranking) => ({
-                keyword: ranking.keyword,
-                aparece: ranking.aparece,
-              }))}
-            />
-          ),
+          (pg) => <Home empresa={empresa} pg={pg} bloque={results.home!} />,
         ]
       : null,
     results.modelo ? ["modelo", (pg) => <Modelo empresa={empresa} pg={pg} bloque={results.modelo!} />] : null,
     results.captacion ? ["captacion", (pg) => <Captacion empresa={empresa} pg={pg} bloque={results.captacion!} />] : null,
-    results.estructura ? ["estructura", (pg) => <Estructura empresa={empresa} pg={pg} bloque={results.estructura!} />] : null,
+    results.estructura ? ["estructura", (pg) => <Estructura empresa={empresa} pg={pg} bloque={results.estructura!} paginas={hechos?.paginas ?? null} />] : null,
     results.seo?.titulo && results.seo.rankings.length > 0
       ? ["organico", (pg) => <Organico empresa={empresa} pg={pg} seo={results.seo!} />]
       : null,
     conPauta(results.google_ads)
-      ? ["google_ads", (pg) => <GoogleAds empresa={empresa} pg={pg} pauta={results.google_ads!} />]
+      ? ["google_ads", (pg) => <GoogleAds empresa={empresa} pg={pg} pauta={results.google_ads!} noVistos={noVistos(empresa, results, "google_ads")} marca={hechos?.marca ?? null} />]
       : null,
     conPauta(results.meta_ads)
-      ? ["meta_ads", (pg) => <MetaAds empresa={empresa} pg={pg} pauta={results.meta_ads!} />]
+      ? ["meta_ads", (pg) => <MetaAds empresa={empresa} pg={pg} pauta={results.meta_ads!} noVistos={noVistos(empresa, results, "meta_ads")} />]
       : null,
     results.redes_ficha
       ? [
@@ -128,14 +130,15 @@ export function Informe({
           ),
         ]
       : null,
-    results.medicion_deck && hechos
+    hechos && (results.medicion_deck || hechos.sitios)
       ? [
           "medicion",
           (pg) => (
             <Medicion
               empresa={empresa}
               pg={pg}
-              bloque={results.medicion_deck!}
+              bloque={results.medicion_deck ?? null}
+              sitios={hechos.sitios}
               columnas={[
                 columnaPropia(empresa, hechos),
                 ...competidores.map((c) => columnaCompetidor(c.nombre, lecturaDe(c.sitio, lecturas))),
@@ -184,7 +187,8 @@ export function Informe({
           fecha={fechaCorta(informe.created_at)}
           fuentes={fuentesDelMetodo(results, hechos)}
           aValidar={results.conclusiones?.a_validar ?? null}
-          conclusion={results.conclusiones?.nota_metodo ?? null}
+          // Repetía la línea de fuentes de la portada y la tabla de esta lámina.
+          conclusion={null}
         />
       ),
     ],
@@ -267,6 +271,37 @@ function lecturaDe(sitio: string | null | undefined, lecturas: LecturaInforme[])
   );
 }
 
+/** Quiénes se consultaron y no mostraron nada en ese canal: el código escribe
+ *  "no vimos" en su celda del mapa (completarMercado.ts). */
+function noVistos(empresa: string, results: DiagnosticResults, canal: "google_ads" | "meta_ads" | "ficha"): string[] {
+  return [
+    { nombre: empresa, celdas: results.sector?.propio },
+    ...(results.mapa_sector ?? []).map((c) => ({ nombre: c.nombre, celdas: c.celdas })),
+  ]
+    .filter(({ celdas }) => /^no (la )?vimos/i.test(celdas?.[canal] ?? ""))
+    .map(({ nombre }) => nombre);
+}
+
+/** Los cuatro canales de la lámina de alcance, con lo que se vio en cada uno.
+ *  null = no se pudo mirar. */
+function canalesDeEntrada(results: DiagnosticResults): Array<{ nombre: string; dato: string | null }> {
+  const { aparece, total } = conteoBusquedas(results.seo?.rankings ?? []);
+  const propio = results.sector?.propio;
+  const visto = (celda: string | undefined, sufijo = "") =>
+    !celda || /validar/i.test(celda) ? null : /^\d/.test(celda) ? `${celda}${sufijo}` : celda;
+  const ficha = results.ficha_google?.estado === "a_validar" ? null : results.ficha_google;
+  const opiniones = ficha?.resenas ? ` · ${ficha.resenas} opiniones` : "";
+  return [
+    { nombre: "Google orgánico", dato: total > 0 ? `${aparece} de ${total} búsquedas` : null },
+    { nombre: "Google Ads", dato: visto(propio?.google_ads) },
+    { nombre: "Meta Ads", dato: visto(propio?.meta_ads) },
+    {
+      nombre: "Redes + ficha de Google",
+      dato: ficha?.rating ? `${ficha.rating}★${opiniones}` : visto(propio?.instagram, " en Instagram"),
+    },
+  ];
+}
+
 function barrasSeguidores(empresa: string, results: DiagnosticResults) {
   const propia = (results.redes ?? []).find((red) => /insta/i.test(red.red) && red.estado !== "a_validar");
   return [
@@ -280,7 +315,11 @@ function barrasResenas(empresa: string, results: DiagnosticResults) {
   const rotulo = (nombre: string, rating: string | null | undefined) => (rating ? `${nombre} ${rating}★` : nombre);
   return [
     { nombre: rotulo(empresa, ficha?.rating), valor: ficha?.resenas ?? null, destacada: true },
-    ...(results.mapa_sector ?? []).map((c) => ({ nombre: rotulo(c.nombre, c.rating), valor: c.resenas ?? null })),
+    ...(results.mapa_sector ?? []).map((c) => ({
+      nombre: rotulo(c.nombre, c.rating),
+      valor: c.resenas ?? null,
+      vacio: noVistos(empresa, results, "ficha").includes(c.nombre) ? "no la vimos" : undefined,
+    })),
   ];
 }
 
@@ -330,6 +369,7 @@ function fuentesDelMetodo(results: DiagnosticResults, hechos: HechosInforme | nu
       [
         "Código de la home (HTML inicial y contenedor de Tag Manager)",
         internas > 0 ? `${internas} página${internas > 1 ? "s" : ""} interna${internas > 1 ? "s" : ""} leída${internas > 1 ? "s" : ""} con los mismos chequeos` : null,
+        hechos?.paginasRecorridas ? `${hechos.paginasRecorridas} páginas recorridas entre el sitio y los que enlaza` : null,
         hechos?.velocidad ? "velocidad medida con PageSpeed de Google" : null,
       ]
         .filter(Boolean)

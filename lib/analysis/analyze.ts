@@ -3,10 +3,18 @@ import Anthropic from "@anthropic-ai/sdk";
 
 import { sanitizarCompetidores } from "@/lib/diagnostico/validacion";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { collect, COLLECT_VERSION, normalizarEntrada, type SiteFacts } from "./collect";
+import { collect, COLLECT_VERSION, normalizarEntrada, recorrerSitio, type SiteFacts } from "./collect";
+import { normalizarDominio } from "./collectors/checkDmarc";
+import type { Recorrido } from "./collectors/crawlSite";
+import { fetchSite } from "./collectors/fetchSite";
 import { completarActivos, completarCaptacion } from "./completar";
 import { pageSpeed, sinMedicion, type PageSpeedFacts } from "./collectors/pageSpeed";
 import { acumularUso, permisoGasto, topeUsdAuditoria, usoInicial, type UsoAnalisis } from "./costo";
+import { ajustarMedicion } from "./fragmentacion";
+import { avisosDeMercado, consultarMercado, MERCADO_VERSION, terminosDeMarca, type DatosMercado } from "./collectors/mercado";
+import { completarMercado, fuentesDelCodigo, sinBarra } from "./completarMercado";
+import { completarLecturas, fusionar, pedidoDeRevision } from "./revision";
+import { aplicarRubrica } from "./rubrica";
 import { buildMockOutput, MOCK_ANALYSIS_VERSION } from "./mock";
 import { modeloDeAnalisis } from "./modelo";
 import { configEsfuerzo } from "./modelos";
@@ -76,8 +84,23 @@ import {
  *  2.2.1: el código completa dos huecos al guardar (completar.ts): las
  *  tarjetas del punto de partida hasta 6 —la grilla es 3x2 y con 5 queda un
  *  hueco— y el formulario del competidor, que el modelo dejaba vacío aunque
- *  una lectura de la corrida ya lo tuviera. Todo sale de facts y lecturas. */
-export const ANALYSIS_VERSION = "analysis-2.2.1";
+ *  una lectura de la corrida ya lo tuviera. Todo sale de facts y lecturas.
+ *  2.3.0: el análisis usa el recorrido del sitio (collect-1.6.0) y la medición
+ *  repartida entre sitios tiene techo 2 (fragmentacion.ts). Un 2.2.1 podía dar
+ *  4 de 5 mirando solo la home: la madurez de Medición no es comparable cuando
+ *  la empresa tiene más de un sitio.
+ *  2.4.0: Sitio web y Qué ve Google los puntúa el código (rubrica.ts), Qué ve
+ *  Google mira también las páginas internas, y antes de cerrar se completa la
+ *  investigación que quedó pendiente (revision.ts). Esas dos notas no son
+ *  comparables con las de versiones anteriores.
+ *  2.5.0: anuncios en Google y en Meta y ficha de Google, de la empresa y de
+ *  sus competidores, consultados por código (collectors/mercado.ts).
+ *  2.6.0: el informe dibuja los datos (Graficos.tsx) y cada dato se explica en
+ *  una sola lámina; las conclusiones dicen la consecuencia, no el resumen. Las
+ *  notas no cambian.
+ *  2.7.0: quién anuncia en Google al buscar la marca (mercado-1.1.0). No
+ *  cambia la nota. */
+export const ANALYSIS_VERSION = "analysis-2.7.0";
 
 /** Queda guardado en `diagnostics.method_version`: dice con qué recolección y
  *  con qué prompt se generó este informe. Sin esto, un informe viejo no se
@@ -89,7 +112,7 @@ export const METHOD_VERSION = `${COLLECT_VERSION}+${ANALYSIS_VERSION}`;
  *  informe viejo miró afuera o no. */
 export function methodVersionLive(conBusqueda: boolean): string {
   // Las lecturas van siempre en modo live: su versión también es parte del método.
-  const base = `${METHOD_VERSION}+${LECTURAS_VERSION}`;
+  const base = `${METHOD_VERSION}+${LECTURAS_VERSION}+${MERCADO_VERSION}`;
   return conBusqueda ? `${base}+${WEBSEARCH_VERSION}` : base;
 }
 
@@ -171,6 +194,10 @@ export type RunAnalysisOptions = {
   /** Medición de PageSpeed hecha antes, en su propio step (`medirVelocidad`).
    *  Sin ella, `collect` mide en el momento (lo usa la ruta de dev). */
   pageSpeed?: PageSpeedFacts;
+  /** Recorrido del sitio hecho antes, en su propio step (`medirRecorrido`). */
+  recorrido?: Recorrido | null;
+  /** Igual que `recorrido`: lo mide su propio step (medirMercado). */
+  mercado?: DatosMercado | null;
 };
 
 /** PageSpeed por separado, antes del análisis. Tarda ~50 s (hasta 180 s con
@@ -207,6 +234,54 @@ export async function medirVelocidad(diagnosticId: string): Promise<PageSpeedFac
   return pageSpeed(url);
 }
 
+/** El recorrido del sitio por separado, en su propio step: abre decenas de
+ *  páginas y, si el análisis se reintenta, no hace falta volver a pedírselas al
+ *  sitio del cliente. null = no hay sitio o no se pudo recorrer. */
+export async function medirRecorrido(diagnosticId: string): Promise<Recorrido | null> {
+  const { data } = await createAdminClient()
+    .from("diagnostics")
+    .select("companies(website)")
+    .eq("id", diagnosticId)
+    .maybeSingle();
+  const empresa = Array.isArray(data?.companies) ? data.companies[0] : data?.companies;
+  const url = normalizarEntrada(empresa?.website);
+  return url ? recorrerSitio(url) : null;
+}
+
+/** Los anuncios y la ficha de la empresa, en su propio step: cada consulta
+ *  gasta cupo y no se puede repetir en un reintento. Nunca tira. */
+export async function medirMercado(
+  diagnosticId: string,
+  recorrido: Recorrido | null,
+): Promise<DatosMercado | null> {
+  if (analysisMode() === "mock") return null;
+  const { data } = await createAdminClient()
+    .from("diagnostics")
+    .select("status, companies(name, website, province)")
+    .eq("id", diagnosticId)
+    .maybeSingle();
+  // Uno terminado no se vuelve a analizar (ver prepararAnalisis).
+  if (!data || data.status === "preliminary" || data.status === "sent") return null;
+  const empresa = Array.isArray(data.companies) ? data.companies[0] : data.companies;
+  const url = normalizarEntrada(empresa?.website);
+  if (!empresa || !url) return null;
+
+  const home = await fetchSite(url, { soloPublico: true });
+  const dominio = normalizarDominio(home.finalUrl ?? url);
+  if (!dominio) return null;
+  const suyos = (recorrido?.dominios ?? [])
+    .filter((d) => d.relacion === "principal" || d.relacion === "mismo_sistema")
+    .map((d) => d.dominio);
+  return consultarMercado({
+    nombre: empresa.name,
+    dominio,
+    provincia: empresa.province,
+    html: home.html,
+    propios: [...new Set([dominio, ...suyos])],
+    marcas: terminosDeMarca(empresa.name, recorrido?.dominios ?? []),
+  });
+}
+
 /** Lo que queda listo antes de interpretar: la empresa, sus facts y con qué
  *  método se va a correr. Es JSON puro a propósito: la función de Inngest lo
  *  guarda como salida de un step (ver lib/inngest/analisisPorPasos.ts). */
@@ -227,7 +302,12 @@ export async function prepararAnalisis(
   diagnosticId: string,
   opciones: RunAnalysisOptions = {},
 ): Promise<({ ok: true } & Preparacion) | Extract<RunAnalysisResult, { ok: false }>> {
-  const { marcarFalloTransitorio: persistirFallo = true, pageSpeed: velocidadPrevia } = opciones;
+  const {
+    marcarFalloTransitorio: persistirFallo = true,
+    pageSpeed: velocidadPrevia,
+    recorrido: recorridoPrevio,
+    mercado: mercadoPrevio,
+  } = opciones;
   const supabase = createAdminClient();
   const modo = analysisMode();
   // El tope se lee una vez por corrida: define si hay búsqueda, qué dice el
@@ -311,12 +391,16 @@ export async function prepararAnalisis(
       .eq("id", diagnosticId);
 
     // 2. Hechos verificables. No tira nunca: trae warnings si algo falló.
-    const facts = await collect(company, { pageSpeed: velocidadPrevia });
+    const facts = await collect(company, { pageSpeed: velocidadPrevia, recorrido: recorridoPrevio });
 
     // El HTML crudo pesa hasta 3 MB: no va al prompt (quemaría el contexto)
     // ni a la base. Todo lo que necesitamos ya está destilado en los facts.
+    const mercado =
+      mercadoPrevio !== undefined ? mercadoPrevio : await medirMercado(diagnosticId, facts.recorrido);
     const factsLimpios: SiteFacts = {
       ...facts,
+      mercado,
+      warnings: [...facts.warnings, ...(mercado ? avisosDeMercado(mercado) : [])],
       fetch: { ...facts.fetch, html: null },
     };
 
@@ -358,7 +442,21 @@ export async function guardarAnalisis(
         },
       );
     }
-    const parsed = interpretacion.output;
+    // La medición repartida entre sitios tiene techo, lo haya respetado el
+    // modelo o no (ver fragmentacion.ts).
+    // Sitio web y Qué ve Google los puntúa el código (ver rubrica.ts).
+    const puntuado = aplicarRubrica(
+      ajustarMedicion(interpretacion.output, factsLimpios.recorrido?.medicion),
+      factsLimpios,
+    );
+    const lecturas = await completarLecturas(
+      puntuado,
+      interpretacion.lecturas,
+      factsLimpios.domain,
+      prep.company.province,
+    );
+    const parsed = completarMercado(puntuado, factsLimpios, lecturas, prep.company.name);
+    const respaldadas = fuentesDelCodigo(factsLimpios, lecturas);
 
     // 5. Los scores los calcula el código, no el modelo.
     const scores = computeScores(parsed);
@@ -372,10 +470,10 @@ export async function guardarAnalisis(
       activos: completarActivos(
         parsed.activos,
         factsLimpios,
-        interpretacion.lecturas,
+        lecturas,
         parsed.mapa_sector?.length ?? 0,
       ),
-      captacion: completarCaptacion(parsed.captacion, interpretacion.lecturas),
+      captacion: completarCaptacion(parsed.captacion, lecturas),
       // Marca de origen: en la consola un informe de prueba tiene que
       // distinguirse de uno real de un vistazo.
       analysis_source: modo === "mock" ? ("mock" as const) : ("claude" as const),
@@ -388,11 +486,19 @@ export async function guardarAnalisis(
       // nota de método del informe y la única forma de auditar de dónde salió
       // cada dato externo. No va cuando no hubo búsqueda.
       ...(interpretacion.investigacion
-        ? { investigacion: interpretacion.investigacion }
+        ? {
+            investigacion: {
+              ...interpretacion.investigacion,
+              // Lo que leyó o consultó el código también respalda una cita.
+              citasSinRespaldo: interpretacion.investigacion.citasSinRespaldo.filter(
+                (cita) => !respaldadas.has(sinBarra(cita)),
+              ),
+            },
+          }
         : {}),
       // Lo que leyó el código con `leer_pagina`: la tabla de medición de la
       // competencia sale de acá, no de lo que el modelo diga que vio.
-      lecturas: interpretacion.lecturas,
+      lecturas,
     };
 
     // 7. Queda en 'preliminary': todavía lo tiene que revisar un humano.
@@ -728,43 +834,45 @@ export async function gastoPrevio(
 /** Los mensajes que cierran un turno que quedó abierto (el modelo pidió
  *  lecturas o la búsqueda se pausó) para pedirle el JSON.
  *
- *  - Lecturas pedidas: la API exige un `tool_result` por cada `tool_use`, así
- *    que se contestan todas como no hechas.
- *  - Turno pausado: puede terminar en una búsqueda lanzada sin resultado, que
- *    la API solo acepta como reanudación. Esos bloques se sacan; lo que ya
- *    tiene su resultado se conserva, así no se pierde lo investigado. */
+ *  - Lecturas pedidas: la API exige un `tool_result` por cada `tool_use`;
+ *    `lecturas` trae los que hizo el código.
+ *  - En los dos casos el turno puede traer una búsqueda (o el código que la
+ *    filtra) lanzada y sin resultado. La API solo la acepta como reanudación:
+ *    si después viene un texto, rechaza el pedido entero con un 400. Esos
+ *    bloques se sacan, junto con lo que colgaba de ellos; lo que ya tiene su
+ *    resultado se conserva, así no se pierde lo investigado. */
 export function mensajesDeCierre(
   respuesta: Anthropic.Message,
   motivo: MotivoCierre,
+  lecturas: Anthropic.ToolResultBlockParam[] = [],
 ): Anthropic.MessageParam[] {
-  const pedido = pedidoCierre(motivo);
-  if (respuesta.stop_reason === "tool_use") {
-    const noHechas: Anthropic.ToolResultBlockParam[] = respuesta.content
-      .filter((bloque): bloque is Anthropic.ToolUseBlock => bloque.type === "tool_use")
-      .map((bloque) => ({
-        type: "tool_result",
-        tool_use_id: bloque.id,
-        content: "No se leyó: se agotó el presupuesto de la auditoría.",
-        is_error: true,
-      }));
-    return [
-      { role: "assistant", content: respuesta.content },
-      { role: "user", content: [...noHechas, { type: "text", text: pedido }] },
-    ];
-  }
-
   const conResultado = new Set(
     respuesta.content.flatMap((bloque) =>
       "tool_use_id" in bloque && typeof bloque.tool_use_id === "string" ? [bloque.tool_use_id] : [],
     ),
   );
-  const contenido = respuesta.content.filter(
-    (bloque) => bloque.type !== "server_tool_use" || conResultado.has(bloque.id),
+  const pendientes = new Set(
+    respuesta.content.flatMap((bloque) =>
+      bloque.type === "server_tool_use" && !conResultado.has(bloque.id) ? [bloque.id] : [],
+    ),
   );
+  const contenido = respuesta.content.filter((bloque) => {
+    if (bloque.type === "server_tool_use" && pendientes.has(bloque.id)) return false;
+    const caller = "caller" in bloque ? bloque.caller : null;
+    return !(caller && "tool_id" in caller && pendientes.has(caller.tool_id));
+  });
   return [
     ...(contenido.length > 0 ? [{ role: "assistant" as const, content: contenido }] : []),
-    { role: "user", content: pedido },
+    { role: "user", content: [...lecturas, { type: "text", text: pedidoCierre(motivo) }] },
   ];
+}
+
+/** El contenedor donde corre el código que filtra las búsquedas. Hay que
+ *  devolverlo al continuar: sin él, lo que ese código tenía en memoria se
+ *  pierde. Cerrando no hace falta, porque ya no se ejecuta nada. */
+export function contenedorDe(respuesta: Anthropic.Message | undefined): { container?: string } {
+  const id = respuesta?.container?.id;
+  return id ? { container: id } : {};
 }
 
 async function pedirAnalisis(
@@ -832,7 +940,7 @@ async function pedirAnalisis(
           system,
           messages: mensajes,
           tools: herramientasLlamada,
-          ...(cerrando ? { tool_choice: { type: "none" as const } } : {}),
+          ...(cerrando ? { tool_choice: { type: "none" as const } } : contenedorDe(respuestas.at(-1))),
           ...configEsfuerzo(model),
           // Caché automático: marca el último bloque del pedido, así que las
           // vueltas internas de la búsqueda y las llamadas siguientes releen el
@@ -859,38 +967,32 @@ async function pedirAnalisis(
 
       const permiso = permisoGasto(uso, topeUsd, previo);
       if (permiso === "cortar") return null;
-      if (permiso === "cerrar") {
-        cerrando = true;
-        mensajes.push(...mensajesDeCierre(respuesta, "presupuesto"));
-        continue;
-      }
-
-      // Sin búsquedas no se sigue investigando. Las lecturas que ya pidió sí
-      // se hacen: las corre nuestro código, no cuestan tokens de búsqueda, y la
-      // tabla de la competencia sale de ahí. Después, a cerrar.
-      const sinBusquedas = herramienta && busquedasRestantes() <= 0;
+      // Sin presupuesto o sin búsquedas no se sigue investigando. Las lecturas
+      // que ya pidió sí se hacen: las corre nuestro código, no suman llamadas a
+      // Claude, y la tabla de la competencia sale de ahí. Después, a cerrar.
+      const cierre: MotivoCierre | null =
+        permiso === "cerrar" ? "presupuesto" : herramienta && busquedasRestantes() <= 0 ? "busquedas" : null;
+      if (cierre) cerrando = true;
 
       if (respuesta.stop_reason === "tool_use") {
         // leer_pagina es nuestra: la API frena, leemos y le devolvemos lo que
         // encontró el código. El turno sigue desde ahí.
         vueltas += 1;
-        const resultados = await ejecutarLecturas(respuesta, lecturas, facts.domain);
+        const resultados = await ejecutarLecturas(respuesta, lecturas, facts.domain, company.province);
+        // Al seguir, SOLO los tool_result: un texto al lado cierra el turno.
         mensajes.push(
-          { role: "assistant", content: respuesta.content },
-          {
-            role: "user",
-            content: sinBusquedas
-              ? [...resultados, { type: "text", text: pedidoCierre("busquedas") }]
-              : resultados,
-          },
+          ...(cierre
+            ? mensajesDeCierre(respuesta, cierre, resultados)
+            : [
+                { role: "assistant" as const, content: respuesta.content },
+                { role: "user" as const, content: resultados },
+              ]),
         );
-        if (sinBusquedas) cerrando = true;
         continue;
       }
 
-      if (sinBusquedas) {
-        cerrando = true;
-        mensajes.push(...mensajesDeCierre(respuesta, "busquedas"));
+      if (cierre) {
+        mensajes.push(...mensajesDeCierre(respuesta, cierre));
         continue;
       }
 
@@ -956,11 +1058,26 @@ async function pedirAnalisis(
 
     const evaluado = validarRespuesta(respuesta);
     if (evaluado.ok) {
+      let output = evaluado.output;
+      // Una pasada más si quedó investigación pendiente (revision.ts). Si esa
+      // pasada falla por lo que sea, vale el informe que ya validó.
+      const pedido =
+        herramienta && !cerrando && permisoGasto(uso, topeUsd, previo) === "seguir"
+          ? pedidoDeRevision(output, lecturas.lecturas, extraerBusquedas(respuestas), busquedasRestantes(), pautaVista(facts))
+          : null;
+      if (pedido) {
+        mensajes.push({ role: "assistant", content: respuesta.content }, { role: "user", content: pedido });
+        const revisada = await completar().catch((error) => {
+          console.warn(`[analysis] la revisión de ${diagnosticId} falló: ${error instanceof Error ? error.message : error}`);
+          return null;
+        });
+        if (revisada) output = aplicarRevision(output, revisada);
+      }
       return {
         ok: true,
-        output: evaluado.output,
+        output,
         uso,
-        investigacion: registrarInvestigacion(evaluado.output),
+        investigacion: registrarInvestigacion(output),
         lecturas: lecturas.lecturas,
       };
     }
@@ -1028,6 +1145,27 @@ export function validarRespuesta(respuesta: Anthropic.Message): Validacion {
   }
 
   return falloConJson ?? primerFallo ?? { ok: false, error: "no se pudo validar", esJson: false };
+}
+
+export const pautaVista = (facts: SiteFacts) => ({
+  google: facts.mercado?.googleAds.estado === "visto" || facts.mercado?.marca?.estado === "visto",
+  meta: facts.mercado?.metaAds.estado === "visto",
+});
+
+/** Suma al informe ya validado los campos que devolvió la revisión. Si lo que
+ *  vino no es JSON o rompe el esquema, queda el informe como estaba: no se
+ *  paga otra corrección por esto. */
+export function aplicarRevision(base: AnalysisOutput, respuesta: Anthropic.Message): AnalysisOutput {
+  for (const candidato of candidatosJson(respuesta)) {
+    try {
+      const validado = analysisOutput.safeParse(fusionar(base, JSON.parse(quitarCercas(candidato))));
+      if (validado.success) return validado.data;
+      console.warn(`[analysis] la revisión no cumple el esquema: ${validado.error.issues[0]?.path.join(".")}`);
+    } catch {
+      // No era JSON: se prueba el candidato siguiente.
+    }
+  }
+  return base;
 }
 
 function candidatosJson(respuesta: Anthropic.Message): string[] {

@@ -158,6 +158,7 @@ export function DatosTecnicos({ facts }: { facts: FactsInterno | null | undefine
           <Dato k="Conversión Ads" v={boolTexto(tracking?.googleAdsConversion)} />
           <Dato k="UA (legacy)" v={boolTexto(tracking?.universalAnalyticsLegacy)} />
           <Dato k="IDs" v={tracking?.ids?.join(", ")} />
+          <Dato k="IDs de píxel" v={tracking?.metaPixelIds?.join(", ")} />
         </Tarjeta>
 
         <Tarjeta titulo="Tecnología">
@@ -197,6 +198,10 @@ export function DatosTecnicos({ facts }: { facts: FactsInterno | null | undefine
         </Tarjeta>
       </div>
 
+      {facts.mercado ? <Mercado mercado={facts.mercado} /> : null}
+
+      {facts.recorrido ? <RecorridoSitio recorrido={facts.recorrido} /> : null}
+
       {pageSpeed?.disponible && pageSpeed.mejoras ? <MejorasPageSpeed mejoras={pageSpeed.mejoras} /> : null}
 
       {facts.warnings?.length ? (
@@ -219,6 +224,95 @@ export function DatosTecnicos({ facts }: { facts: FactsInterno | null | undefine
         Recolectado {fechaHora(facts.collectedAt) ?? "—"} · colector {facts.collectVersion ?? "?"}
       </p>
     </Bloque>
+  );
+}
+
+const MOTIVO: Record<string, string> = {
+  sin_clave: "Falta la clave del proveedor",
+  sin_cupo: "Se terminó el cupo del proveedor",
+  clave_rechazada: "El proveedor rechazó la clave",
+  fallo: "La consulta falló",
+};
+
+/** Anuncios y ficha, con la fuente a mano para verificarlos. */
+function Mercado({ mercado: m }: { mercado: NonNullable<FactsInterno["mercado"]> }) {
+  const texto = (dato: { estado: string; motivo?: string | null }, visto: string) =>
+    dato.estado === "visto"
+      ? visto
+      : dato.estado === "sin_resultados"
+        ? "No vimos (no es prueba de que no haya)"
+        : (MOTIVO[dato.motivo ?? ""] ?? "No se consultó");
+  return (
+    <div className="mt-4 grid gap-4 md:grid-cols-2">
+      <Tarjeta titulo="Anuncios y ficha de Google">
+        <Dato
+          k="Google Ads"
+          v={texto(m.googleAds, `${m.googleAds.ultimos30 ?? "—"} en 30 días · ${m.googleAds.historicos ?? "—"} históricos`)}
+          nota={m.googleAds.fuente ?? undefined}
+        />
+        <Dato k="Cuenta anunciante" v={m.googleAds.anunciante} />
+        <Dato k="Meta Ads" v={texto(m.metaAds, `${m.metaAds.activos ?? "—"} activos`)} nota={m.metaAds.fuente ?? undefined} />
+        <Dato k="Página en Meta" v={m.metaAds.pagina} />
+        <Dato
+          k="Ficha"
+          v={texto(m.ficha, `${m.ficha.rating ?? "—"} estrellas · ${m.ficha.resenas ?? 0} reseñas`)}
+          nota={m.ficha.fuente ?? undefined}
+        />
+      </Tarjeta>
+      {m.marca ? (
+        <Tarjeta titulo="Quién anuncia al buscar la marca">
+          {m.marca.busquedas.map((b) => (
+            <Dato
+              key={b.termino}
+              k={b.termino}
+              v={texto(
+                { estado: b.estado, motivo: m.marca?.motivo },
+                b.anunciantes
+                  .map((a) => `${a.nombre} (${a.dominio}${a.propio ? ", propio" : a.aSitioPropio ? ", anuncia hacia un sitio de la empresa" : a.nombra ? ", nombra la marca" : ""})`)
+                  .join(" · "),
+              )}
+            />
+          ))}
+        </Tarjeta>
+      ) : null}
+    </div>
+  );
+}
+
+const RELACION: Record<NonNullable<FactsInterno["recorrido"]>["dominios"][number]["relacion"], string> = {
+  principal: "Sitio principal",
+  mismo_sistema: "De la empresa",
+  enlace_mutuo: "Vinculado",
+  solo_enlazado: "Tercero",
+};
+
+/** Lo que leyó el recorrido, con los ids: acá el equipo verifica lo que el
+ *  informe del cliente muestra solo en cantidades. */
+function RecorridoSitio({ recorrido: r }: { recorrido: NonNullable<FactsInterno["recorrido"]> }) {
+  return (
+    <div className="mt-4 grid gap-4 md:grid-cols-2">
+      <Tarjeta titulo="Recorrido del sitio">
+        <Dato k="Páginas leídas" v={`${r.paginasLeidas}${r.cortado ? " (quedaron sin leer)" : ""}`} />
+        <Dato k="Sin descripción" v={String(r.patrones.sinDescripcion)} />
+        <Dato k="Sin H1" v={String(r.patrones.sinH1)} />
+        <Dato k="GA4 sin cuenta común" v={boolTexto(r.medicion.ga4Separadas)} />
+        <Dato k="Píxel sin cuenta común" v={boolTexto(r.medicion.pixelesSeparados)} />
+        <Dato k="Enlaces rotos" v={r.enlacesRotos.map((e) => `${e.url} (${e.motivo})`).join(", ")} />
+      </Tarjeta>
+      {r.dominios.map((d) => (
+        <Tarjeta key={d.dominio} titulo={d.dominio}>
+          <Dato k="Relación" v={RELACION[d.relacion]} nota={d.evidencia ?? undefined} />
+          <Dato k="No se pudo abrir" v={d.abierto ? undefined : d.error} alerta />
+          <Dato k="GA4" v={d.ga4.join(", ")} />
+          <Dato k="GA4 en Tag Manager" v={d.ga4EnTagManager.join(", ")} />
+          <Dato k="GTM" v={d.gtm.join(", ")} />
+          <Dato k="Google Ads" v={d.ads.join(", ")} />
+          <Dato k="Píxel de Meta" v={d.pixeles.join(", ")} />
+          <Dato k="Píxel en Tag Manager" v={d.pixelesEnTagManager.join(", ")} />
+          <Dato k="WhatsApp" v={d.whatsapp.join(", ")} />
+        </Tarjeta>
+      ))}
+    </div>
   );
 }
 

@@ -111,3 +111,27 @@ function fallido(id: string, error: string): GtmContenedor {
     otras: [],
   };
 }
+
+/** A qué cuentas manda datos una etiqueta de Google (gtag.js?id=G-… o AW-…).
+ *
+ *  Una misma etiqueta puede alimentar varias propiedades: el HTML muestra un
+ *  solo id, pero el archivo público de la etiqueta lista todos sus destinos.
+ *  Importa para no acusar de "medición separada" a dos sitios que en realidad
+ *  comparten etiqueta. Devuelve [] si no se pudo leer. */
+export async function destinosDeEtiqueta(id: string): Promise<string[]> {
+  if (!/^(G-[A-Z0-9]{6,12}|AW-\d{9,12})$/.test(id)) return [];
+  try {
+    const res = await fetch(`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`, {
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (!res.ok) return [];
+    return analizarDestinos((await res.text()).slice(0, MAX_BYTES));
+  } catch {
+    return [];
+  }
+}
+
+export function analizarDestinos(js: string): string[] {
+  const destinos = js.matchAll(/"vtp_instanceDestinationId":"(G-[A-Z0-9]{6,12}|AW-\d{9,12})"/g);
+  return [...new Set([...destinos].map((m) => m[1]))].sort();
+}

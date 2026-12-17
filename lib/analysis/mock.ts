@@ -50,6 +50,12 @@ export function buildMockOutput(
     fugas: fugasFinales,
     plan,
     cierre: armarCierre(company, facts, canales),
+    // El mock no interpreta: da por dicho lo que no sea un título de plantilla.
+    mensaje_home: {
+      title: facts.seo?.title && !esTitleGenerico(facts.seo.title) ? facts.seo.title : null,
+      descripcion: facts.seo?.metaDescription ?? null,
+      h1: facts.seo?.h1Texts[0] ?? null,
+    },
     // Las láminas de 2.0.0. El mock no busca ni lee páginas: solo arma lo que
     // sale de los facts, y lo demás no se dibuja.
     escena: armarEscena(company, facts),

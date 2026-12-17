@@ -22,6 +22,9 @@ export type TrackingFacts = {
   universalAnalyticsLegacy: boolean;
   /** Ids efectivamente encontrados (HTML + contenedores GTM). */
   ids: string[];
+  /** Ids de píxel de Meta (HTML + contenedores GTM). Aparte de `ids` porque
+   *  son solo dígitos: mezclados no se sabría de qué son. */
+  metaPixelIds: string[];
   /** true si hay algún tag detectado. */
   algunTagPresente: boolean;
   /** Qué se encontró DENTRO de Tag Manager. null = no se leyó ningún
@@ -38,6 +41,7 @@ const VACIO: TrackingFacts = {
   googleAdsConversion: false,
   universalAnalyticsLegacy: false,
   ids: [],
+  metaPixelIds: [],
   algunTagPresente: false,
   viaGtm: null,
   contenedoresGtm: [],
@@ -47,6 +51,8 @@ const ID_GA4 = /\bG-[A-Z0-9]{6,12}\b/g;
 const ID_GTM = /\bGTM-[A-Z0-9]{4,10}\b/g;
 const ID_ADS = /\bAW-\d{9,12}\b/g;
 const ID_UA_LEGACY = /\bUA-\d{4,10}-\d{1,4}\b/g;
+/** El id del píxel: en fbq('init', '123…') o en el noscript de fallback. */
+const ID_PIXEL = /fbq\(\s*["']init["']\s*,\s*["'](\d{6,20})|facebook\.com\/tr\/?\?id=(\d{6,20})/g;
 
 export function detectTracking(html: string): TrackingFacts {
   try {
@@ -67,6 +73,8 @@ export function detectTracking(html: string): TrackingFacts {
     const gtm =
       gtmIds.length > 0 ||
       /googletagmanager\.com\/(gtm\.js|ns\.html)/i.test(html);
+
+    const metaPixelIds = [...new Set([...html.matchAll(ID_PIXEL)].map((m) => m[1] ?? m[2]))].sort();
 
     // Meta: la función fbq, el loader del pixel o el noscript de fallback.
     const metaPixel =
@@ -90,13 +98,14 @@ export function detectTracking(html: string): TrackingFacts {
       googleAdsConversion,
       universalAnalyticsLegacy,
       ids: [...ids].sort(),
+      metaPixelIds,
       algunTagPresente:
         ga4 || gtm || metaPixel || googleAdsConversion || universalAnalyticsLegacy,
       viaGtm: null,
       contenedoresGtm: [],
     };
   } catch {
-    return { ...VACIO, ids: [] };
+    return { ...VACIO, ids: [], metaPixelIds: [] };
   }
 }
 
@@ -131,6 +140,7 @@ export function sumarGtm(t: TrackingFacts, contenedores: GtmContenedor[]): Track
     metaPixel,
     googleAdsConversion,
     ids: [...ids].sort(),
+    metaPixelIds: [...new Set([...t.metaPixelIds, ...leidos.flatMap((c) => c.metaPixelIds)])].sort(),
     algunTagPresente: t.algunTagPresente || ga4 || metaPixel || googleAdsConversion,
     viaGtm,
     contenedoresGtm: contenedores,

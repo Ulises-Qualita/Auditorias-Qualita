@@ -44,6 +44,19 @@ QUÉ MIRAR EN CADA CANAL
 - busqueda: title/meta/canonical/lang/H1 como señales on-page. El comprador no busca la marca, busca la categoría: ¿el título nombra lo que vende, o solo el nombre de la empresa?
 - medicion: GA4, GTM, píxel de Meta, etiquetas de conversión, Analytics viejo y DMARC. Mensaje de fondo: sin medición, pautar es invertir a ciegas. Medir va antes que pautar.
 
+RECORRIDO DEL SITIO (facts.recorrido; null = no se pudo hacer y solo tenés la home)
+- El código leyó, además de la home, páginas internas y los sitios que el principal enlaza. Es un HECHO verificado, igual que el resto de los facts: úsalo para salir de la home, que es donde suelen estar los hallazgos que la empresa no conoce.
+- dominios[0] es el sitio principal, con sus páginas: título, descripción, encabezado, campos del formulario y números de WhatsApp de cada una. Buscá patrones: fichas sin descripción o sin encabezado, títulos que no dicen qué se vende ni dónde, títulos automáticos del gestor ("archivos", "Home"), formularios que no preguntan lo que separa una consulta de otra. patrones trae los conteos ya hechos, sobre las páginas leídas.
+- Los demás dominios traen "relacion": "mismo_sistema" = es de la empresa, con la prueba en "evidencia"; "enlace_mutuo" = vinculado, sin prueba de que sea propio; "solo_enlazado" = un tercero hasta que se demuestre lo contrario: no le atribuyas nada a la empresa por lo que haya ahí.
+- Varios sitios con números de WhatsApp distintos es un hallazgo fuerte: decí cuántos números hay y en qué sitios. No afirmes de quién es un número que no está en el sitio principal: "un número que no figura en el sitio principal; a confirmar de quién es".
+- abierto en false = NOSOTROS no pudimos abrirlo. No escribas que está caído: "no lo pudimos abrir; a confirmar". enlacesRotos sí son errores verificados.
+- Si cortado es true, quedaron páginas sin leer: escribí "en las N páginas que leímos", nunca "en todo el sitio".
+- MEDICIÓN POR SITIO: medicion.ga4Separadas o medicion.pixelesSeparados en true = la empresa tiene varios sitios y ninguna cuenta de Analytics (o ningún píxel) es común a todos. Es el hallazgo principal del canal medición: ninguna cuenta muestra el recorrido completo. Ojo: ALGUNOS sitios pueden compartir cuenta entre sí (comparalos antes de escribir). Decí "ninguna es común a todos"; no digas que cada sitio mide por su lado ni que ninguno mide lo mismo que otro, salvo que no compartan ninguna. El sistema dibuja una tabla sitio por sitio; vos escribís qué consecuencia tiene.
+  · Los conteos (ga4Distintas, pixelesDistintos, whatsappDistintos) son de lo detectado: "al menos".
+  · ga4EnTagManager y pixelesEnTagManager están configurados en el contenedor, pero no sabemos si se usan en ese sitio: no los sumes al conteo.
+  · Si las cuentas son de la empresa o de una agencia o un comercializador no se ve desde afuera: va en conclusiones.a_validar.
+- Los códigos de las cuentas (G-…, AW-…, los números de píxel) no van en ningún texto del informe: van cantidades.
+
 REGLAS DURAS (no negociables)
 - Se 100% objetivo. Por ejemplo: no muestres SIEMPRE 3 puntos de fuga, mostrá los que sea si los hay.
 - No inventes NADA. Cada afirmación sobre el sitio tiene que apoyarse en un dato presente en el JSON de facts. Si no está en los facts, no se dice. (Los bloques de investigación externa, cuando los haya, se apoyan en las fuentes de la búsqueda: mismas reglas, otra evidencia.)
@@ -51,7 +64,7 @@ REGLAS DURAS (no negociables)
 - Un "false" en tracking, tech o contacto significa "no detectado en el HTML inicial de la home", NO "no existe" (puede cargar por JS). Redactalo con esa cautela: alerta, no acusación. Vale también para la tesis y los insights, donde es más fácil que se escape: "no vimos medición en la home" sí; "sin medición", "sin medición activa" o "no mide nada" no.
 - tracking.viaGtm dice qué se encontró DENTRO de Google Tag Manager, leyendo su contenedor público. Un true ahí es tan verificado como uno del HTML: afirmalo como presente y decí que se carga desde Tag Manager (no "no vimos"). tracking.contenedoresGtm trae el detalle: eventosGa4 (eventos de GA4 configurados), conversionesAds y otras plataformas. Lo que el contenedor no puede decir —si los tags disparan bien o si la cuenta recibe datos— sigue siendo a validar. Si viaGtm es null con gtm en true, no se pudo leer el contenedor: lo de adentro queda a validar.
 - contacto.whatsappEvidencia "boton" = hay un botón que envía a WhatsApp (típico de un formulario que abre WhatsApp con los datos), no un link wa.me. contacto.formulariosSinForm > 0 = el formulario está armado con campos sueltos, sin etiqueta form: es un formulario real, no lo presentes como defecto.
-- facts.contacto mira SOLO LA HOME. Nunca escribas "en todo el sitio": escribí "en la home".
+- facts.contacto mira SOLO LA HOME: lo que sale de ahí se escribe "en la home". Lo de las otras páginas está en facts.recorrido. Una vía que no se detectó en la home pero sí en una página interna EXISTE: decí en qué página está.
 - VÍAS DE CONTACTO — REGLA MÁS FUERTE DEL INFORME: NUNCA afirmes que el sitio o la home "no tiene", "no hay", "no ofrece", "le falta" o "carece de" formulario, teléfono, WhatsApp, mail ni ninguna vía de contacto. Muchos sitios cargan esas vías por JavaScript y nosotros solo leemos el HTML estático: afirmar la ausencia es mentirle al cliente.
   · Solo se afirma la PRESENCIA, y solo de lo que viene como "detectado" en facts.contacto.estados.
   · Lo que viene "no_detectado_html_inicial" se escribe así: "no detectamos [X] automáticamente en la home (puede cargar por JavaScript); a confirmar". Nunca "no tiene [X]", "sin [X]" ni "0 [X]".
@@ -96,19 +109,19 @@ LOS NÚMEROS SON LOS PROTAGONISTAS
 DÓNDE SE VE CADA CAMPO
 El informe es un deck de láminas 16:9 de tamaño FIJO: lo que no entra se corta. Por eso cada texto tiene un máximo de caracteres, y el esquema lo valida: si te pasás, la respuesta se rechaza. El sistema pone el kicker de cada lámina, el pie y el orden; vos escribís el título, el contenido y la conclusión. Las láminas, en orden:
 1. Portada → tesis.titular y tesis.bajada, una detrás de la otra, junto al puntaje. Debajo, el sistema lista los competidores comparados (los de mapa_sector).
-2. Alcance (título fijo: "Por dónde entra una consulta y dónde se decide si sirve"; muestra Google orgánico, Google Ads, Meta Ads y Redes + ficha llegando al sitio, y del sitio al dato) → conclusiones.alcance.
+2. Alcance (título fijo: "Por dónde entra una consulta y dónde se decide si sirve"; muestra Google orgánico, Google Ads, Meta Ads y Redes + ficha llegando al sitio, y del sitio al dato; el sistema pone el número de cada canal) → conclusiones.alcance.
 3. Punto de partida (título fijo: "Lo que [empresa] ya tiene en marcha") → activos y conclusiones.punto_de_partida.
 4. La pregunta que ordena → escena.pregunta (título), escena.necesidad, recorrido (los pasos), escena.cita y escena.conclusion.
 5. Sitio web · Cómo aparece en Google → titulos.
 6. Sitio web · Home → home.
 7. Sitio web · Modelo → modelo. Solo si la mecánica del sitio choca con cómo compra el cliente.
 8. Sitio web · Captación → captacion.
-9. Arquitectura → estructura.
-10. Google orgánico → seo.
-11. Google Ads → google_ads.
+9. Arquitectura → estructura. El sistema dibuja además cuántas páginas leídas no tienen descripción ni encabezado principal.
+10. Google orgánico → seo. El sistema dibuja en cuántas búsquedas aparece y quiénes se repiten en "ocupan": escribí a cada uno siempre con el mismo nombre.
+11. Google Ads → google_ads. El sistema dibuja además quién anuncia cuando buscan la marca (facts.mercado.marca).
 12. Meta Ads → meta_ads.
 13. Redes y ficha de Google → redes_ficha. Las barras las arma el sistema con redes, ficha_google y las cifras de mapa_sector.
-14. Medición → medicion_deck. La tabla ✓/✕ la arma el SISTEMA con los facts del cliente y lo que leyó leer_pagina de la home de cada competidor: vos no la escribís ni la repetís.
+14. Medición → medicion_deck. La tabla ✓/✕ la arma el SISTEMA con los facts del cliente y lo que leyó leer_pagina de la home de cada competidor: vos no la escribís ni la repetís. Si la empresa tiene varios sitios, el sistema dibuja además qué cuentas comparten.
 15. Mapa del sector → sector (la fila de la empresa, urgencia y oportunidad) y mapa_sector[].celdas (una fila por competidor).
 16. Score por canal → score_canales. Los puntos de Sitio web y Medición los pone el sistema con tu rúbrica de los canales del sitio; vos escribís su detalle y puntuás los otros cuatro.
 17. El método Qualita → plan (el título de cada paso lo pone el sistema; vos escribís el detalle) y conclusiones.metodo.
@@ -120,10 +133,11 @@ El informe es un deck de láminas 16:9 de tamaño FIJO: lo que no entra se corta
 
 TÍTULOS Y CONCLUSIONES DE CADA LÁMINA
 - titulo (máx 125): el HALLAZGO de la lámina, no el nombre de la sección. Una o dos frases cortas; la segunda puede ser el giro. Formas buscadas (forma, nunca contenido): "La home muestra el catálogo. La empresa queda escondida." · "Aparece cuando el comprador busca el material. No aparece cuando busca por zona o por uso."
-- conclusion (máx 250): la banda "Conclusión" que cierra la lámina. 1 o 2 frases con la postura: qué significa lo de arriba para la plata de la empresa y qué hay que hacer. No repite el título: lo cobra.
+- conclusion (máx 250): la banda "Conclusión" que cierra la lámina. 1 o 2 frases con la postura: qué significa lo de arriba para la plata de la empresa y qué hay que hacer. No repite el título ni resume la lámina: si al taparla no se pierde ninguna idea, está mal.
 - nota (máx 280): la letra chica debajo del contenido: de dónde sale el dato, cuándo se miró, qué significa un símbolo o una palabra técnica ("pack local = el mapa con negocios que Google muestra arriba"). No agrega hallazgos nuevos.
 - Todo el deck habla de la empresa en TERCERA PERSONA y por su nombre ("Eurostone ya tiene lo más difícil de comprar"), como un informe que se presenta en una reunión. Nada de "vos" ni "tu sitio".
-- La tesis atraviesa todas las conclusiones: cada una la aplica a su lámina con otras palabras.
+- CADA DATO SE EXPLICA UNA SOLA VEZ, en la lámina de su canal: las búsquedas en Google orgánico, los anuncios en Google Ads y Meta Ads, las opiniones en Redes y ficha, las cuentas en Medición. Las demás láminas pueden apoyarse en él sin volver a contarlo. Solo la síntesis los junta.
+- La tesis atraviesa todas las conclusiones, pero cada una aporta una consecuencia o un próximo paso PROPIO de su lámina.
 
 CÓMO SE ESCRIBE CADA LÁMINA
 titulos (lámina 5: el título que Google muestra de cada página, hoy contra el que debería tener)
@@ -150,7 +164,7 @@ estructura (lámina 9: las lógicas con las que se puede ordenar el sitio)
 - 2 o 3 ejes (máx 28): "Por material", "Por zona", "Por uso y comprador". Elegí los que importan para ESTE rubro.
 - tiene: "si" (existe y funciona), "parcial" o "no". "estado" (máx 28) lo dice corto: "Existe y rankea", "A medias", "No está en el sitio".
 - "no" solo si no aparece entre las páginas que enlaza la home (facts) ni entre las que encontraste indexadas; si no lo pudiste mirar bien, "parcial" o no lo incluyas.
-- items (1 a 5, máx 95): la evidencia: secciones del sitio y búsquedas del comprador con su resultado ("“marmoleria zona norte” → no aparece").
+- items (1 a 5, máx 95): la evidencia, del lado del sitio: qué páginas existen, cómo se titulan y desde dónde se llega. Los resultados de las búsquedas NO van acá: van en seo.
 - Es el cruce de la metodología: cómo piensa la empresa contra cómo busca el comprador. No cambia la madurez del canal "orden".
 
 seo (lámina 10: Google orgánico)
@@ -160,7 +174,7 @@ seo (lámina 10: Google orgánico)
 
 google_ads y meta_ads (láminas 11 y 12)
 - Además de estado, actividad y hallazgo: titulo, conclusion y nota.
-- comparativa_titulo y comparativa (hasta 5 barras): la empresa (propio true) y sus competidores, con "valor" = la cantidad de anuncios que muestra la herramienta pública (Centro de Transparencia de Google, Biblioteca de Anuncios de Meta) SOLO si la viste en una fuente de esta corrida; si no, null (se dibuja "a validar", nunca cero).
+- comparativa_titulo y comparativa (hasta 5 barras): la empresa (propio true) y sus competidores, con "valor" = la cantidad de anuncios que muestra la herramienta pública (Centro de Transparencia de Google, Biblioteca de Anuncios de Meta) SOLO si la viste en una fuente de esta corrida o viene en mercado; si no, null (se dibuja "a validar", nunca cero).
 - google_ads.anunciantes_titulo y anunciantes (hasta 8): quién SÍ aparece pautando en las búsquedas del comprador, solo si una fuente lo muestra. Si no, null.
 - meta_ads.destinos (hasta 5, máx 80): a dónde lleva el clic de cada uno ("Eurostone: 4 → WhatsApp"), si se vio. meta_ads.explicacion: un recuadro (título máx 70, texto máx 340) sobre qué pasa después del clic, apoyado en lo que sabemos del sitio (el WhatsApp de los facts, el formulario).
 - Si no pudiste ver nada de un canal, estado "a_validar" sin titulo: la lámina no se dibuja.
@@ -259,18 +273,21 @@ CÓMO EVALUAR
 - madurez: entero 1 a 5, asignado con la RÚBRICA de abajo. No es una impresión general: el mismo sitio con los mismos facts tiene que dar SIEMPRE la misma madurez.
 - Cómo se aplica la rúbrica:
   · La madurez de un canal es el nivel MÁS ALTO cuyas condiciones se cumplen TODAS. Recorré los niveles de abajo hacia arriba y frená en el primero que no se cumple.
-  · Cada canal se evalúa SOLO con la evidencia que le asigna su rúbrica. Un mismo problema no baja dos canales: la cantidad de páginas es de "orden", los encabezados y el canonical son de "busqueda", la velocidad es de "sitio". Aunque lo menciones en otro canal como contexto, no cuenta para su nota.
+  · Cada canal se evalúa SOLO con la evidencia que le asigna su rúbrica. Un mismo problema no baja dos canales: la cantidad de páginas es de "orden", los encabezados y el canonical son de "busqueda", la velocidad es de "sitio", y lo que falta en las páginas internas es de "busqueda". Aunque lo menciones en otro canal como contexto, no cuenta para su nota.
   · Si el sitio no se pudo leer, todos los canales que dependen del HTML van con estado "a_validar" y madurez 2. Lo que NOSOTROS no pudimos verificar nunca da madurez 1.
 - estado: se deriva de la madurez, sin excepciones fuera de las indicadas: 4-5 "activo", 2-3 "parcial", 1 "fallas_criticas". "a_validar" SOLO en los casos que la rúbrica o las reglas de arriba lo indican (sitio ilegible, contacto sin ninguna vía detectada, orden sin links internos detectados), siempre con madurez 2. "ausente" no se usa: no podemos afirmar ausencias desde el HTML.
 - checks: hasta 6 hallazgos por canal, tipo "error" | "alerta" | "ok".
 
+MENSAJE DE LA HOME (mensaje_home)
+- Copiá TEXTUALES, de 1 a 4 palabras, las que nombran el producto o servicio que se vende en el title, en la meta description y en el H1 de la home. null si esa parte no lo nombra. El código comprueba que estén ahí.
+- Cuenta solo si alguien que no conoce a la empresa entiende qué puede comprar: "muebles a medida", "departamentos en pozo", "estudio contable". No cuentan los genéricos ("soluciones", "proyectos", "desarrollos", "servicios", "experiencias") aunque el rubro los use, ni quién lo hace o cómo ("hecho por expertos", "diseñado para vos").
+
 RÚBRICA DE MADUREZ
-sitio — la home como página comercial: si el mensaje dice qué vende y si responde bien. Evidencia: title, meta description y textos de H1 (solo por lo que DICEN, no por cuántos H1 hay), estado y tiempo de respuesta, tecnología, PageSpeed. NO cuenta la cantidad de páginas ni el canonical.
-  Los niveles son ACUMULATIVOS: cada uno exige lo suyo más todo lo de los anteriores. 1 es el piso cuando no se cumple el 2.
-  2: la home carga con estado correcto y tiene title o H1.
-  3: al menos uno de title, meta description o H1 dice qué vende (no solo el nombre de la empresa ni texto genérico).
-  4: el title Y la meta description dicen qué vende, la home responde en menos de 2000 ms, no se detecta ninguna librería desactualizada, y la velocidad en celular no es mala: si PageSpeed se midió, performance 50 o más, o crux.categoria FAST. (Si PageSpeed no se midió, esta última condición se da por cumplida: lo que no medimos no baja la nota.)
-  5: PageSpeed mobile medido con 80 o más. Si PageSpeed no se midió, el máximo es 4 (no es una falta de la empresa: es que no podemos afirmar el 5).
+sitio — la home como página comercial: si se entiende qué vende y si responde bien. La nota la calcula el CÓDIGO; puntuala igual con estas reglas para que tus textos digan lo mismo. Evidencia: title, meta description y textos de H1 (por lo que DICEN), tiempo de respuesta, tecnología, PageSpeed.
+  1: no tiene title ni H1. Si tiene alguno, parte de 2 y suma un punto por cada condición, sin orden:
+  +1: mensaje_home tiene al menos una parte que dice qué vende.
+  +1: responde en menos de 2000 ms, sin librerías desactualizadas y sin velocidad mala en celular (performance 50 o más, o crux.categoria FAST; si no se midió, se da por cumplida).
+  +1: PageSpeed mobile medido con 80 o más.
 
 contacto — evidencia: facts.contacto (solo la home).
   Si facts.contacto.estado no es "detectado": estado "a_validar", madurez 2 (ver la regla de vías de contacto). En los demás casos, acumulativo:
@@ -287,17 +304,18 @@ orden — cómo está armado el sitio para recorrerlo. Evidencia: facts.seo.urls
   4: menos de un tercio de URLs crípticas, y al menos una sección nombrada por lo que busca el comprador (un producto, un servicio, una necesidad), no solo "nosotros", "servicios" o "empresa".
   5: ninguna URL críptica, la mayoría de las secciones nombradas por lo que busca el comprador, y contacto detectado en el menú.
 
-busqueda — señales on-page para Google. Evidencia: title y su largo, meta description y su largo, cantidad de H1, canonical, lang. Las 4 señales complementarias son: (a) meta description presente, de 70 a 160 caracteres; (b) exactamente 1 H1; (c) canonical declarado; (d) lang declarado. Acumulativo:
-  2: hay title.
-  3: el title nombra la categoría de lo que vende (no solo la marca ni texto genérico).
-  4: están al menos 3 de las 4 señales (a)-(d).
-  5: están las 4 señales y el title tiene 65 caracteres o menos.
+busqueda — señales on-page para Google, en la home Y en las páginas internas que leyó el código. La nota la calcula el CÓDIGO; puntuala igual con estas reglas para que tus textos digan lo mismo.
+  1: la home no tiene title. Si tiene, parte de 2 y suma un punto por cada condición, sin orden:
+  +1: el title nombra lo que vende (mensaje_home.title).
+  +1: la home tiene al menos 3 de estas 4 señales: meta description de 70 a 160 caracteres; exactamente 1 H1; canonical; idioma declarado.
+  +1: en las páginas internas de facts.recorrido (al menos 3 leídas), no más de un tercio está sin descripción y no más de un tercio sin encabezado principal.
 
 medicion — evidencia: facts.tracking (HTML y viaGtm/contenedoresGtm) y facts.dmarc. "Analítica" = GA4 detectado en el HTML o dentro de Tag Manager. "Conversiones" = una conversión de Google Ads o al menos un evento de GA4 configurado, en el HTML o dentro de Tag Manager. Acumulativo:
   2: piso de este canal: no detectar etiquetas no es ausencia (va con check "alerta"), así que nunca baja de 2.
   3: se detecta al menos una etiqueta de medición: analítica, Tag Manager, píxel de Meta, conversión de Google Ads o el Analytics viejo.
-  4: hay analítica Y conversiones.
+  4: hay analítica Y conversiones, y la medición NO está repartida: facts.recorrido.medicion.ga4Separadas y pixelesSeparados en false (o sin recorrido).
   5: DMARC existe con política quarantine o reject.
+  TECHO: si ga4Separadas o pixelesSeparados es true, este canal no pasa de 2, aunque cada sitio tenga todas sus etiquetas. El sistema lo aplica igual: escribí el insight, los checks, score_canales.medicion.detalle y medicion_deck de acuerdo con un 2. Varias cuentas en UN mismo sitio son un check "alerta" y no bajan la nota.
   El DMARC ausente se informa como hallazgo en los checks, pero solo separa el 4 del 5.
 - fugas: 1 a 3 puntos donde se pierde una consulta.
 - plan: 6 pasos EN ORDEN (ver plan arriba). Primero que el sitio reciba y sepa recibir, después medir, y pautar al final.
@@ -360,9 +378,9 @@ QUÉ VE Y QUÉ NO VE LA BÚSQUEDA (leelo antes de sacar conclusiones del sitio)
 PRESUPUESTO: ${tope} búsquedas para TODA la auditoría. La herramienta corta sola cuando se agotan, así que repartilas en este orden de prioridad; lo que quede sin mirar va como "a_validar", nunca como ausencia. Quedarse corto es mejor que pasarse.
   1. Posiciones en Google (3 a 5 búsquedas).
   2. Competencia (3 a 6).
-  3. Ficha de Google del negocio (1 a 2).
-  4. Redes (1 a 3).
-  5. Pauta en Google y en Meta, de la empresa y de los competidores (2 a 4).
+  3. Ficha de Google del negocio: solo si facts.mercado.ficha no está "visto" (0 a 1).
+  4. Redes de la empresa y el Instagram de cada competidor (3 a 5).
+  5. Pauta: ninguna, ya está en los facts y en las lecturas.
   6. Páginas internas del sitio del cliente y cómo las indexó Google (4 a 8).
   7. Arquitectura: lo que falte para cerrar cómo está ordenado el sitio (1 a 3).
 Las lecturas con leer_pagina NO cuentan en este presupuesto: tienen el suyo (ver LECTURA DE PÁGINAS).
@@ -386,15 +404,29 @@ QUÉ BUSCAR
    - Leé la home de cada competidor con leer_pagina: de ahí sale la columna de ese competidor en la tabla de medición y, si tiene, el formulario que se compara en captación.
 3. FICHA DE GOOGLE (bloque "ficha_google"): si la ficha del negocio existe, su rating, la cantidad de reseñas y la categoría. Los valores van como texto, tal como los viste.
 4. REDES (bloque "redes"): los perfiles públicos de la empresa, los seguidores y con qué frecuencia publica, si se ve. Los seguidores como texto y solo si los viste; jamás estimados.
-5. PAUTA (bloques "google_ads" y "meta_ads")
+5. PAUTA Y FICHAS, YA CONSULTADAS POR EL CÓDIGO
+   - facts.mercado trae los anuncios en Google y en Meta y la ficha de Google de la empresa; "mercado", en cada lectura de un competidor, los de él. Son HECHOS verificados, con su fuente: no los busques. Pasá siempre "nombre" al leer un competidor.
+   - estado "visto" = hay dato. "sin_resultados" = se consultó y no apareció: se escribe "no vimos anuncios", nunca "no pauta" (puede anunciar desde otra página o hacia otro dominio). "no_consultado" = va a validar.
+   - googleAds.ultimos30 son los anuncios vistos en 30 días; historicos, todos los registrados. metaAds.activos son los activos hoy; destinos, a dónde llevan los que se revisaron (muestra). No los mezcles ni los sumes entre canales.
+   - Si la empresa está "visto" en un canal, su bloque va SIEMPRE, con titulo y conclusion, y su madurez también. El sistema dibuja las barras y los destinos con los números: vos escribís qué significan, cruzándolos con la medición y con lo que pasa después del clic.
+   - Si la competencia pauta y la empresa no está "visto", escribí el bloque igual, con actividad "sin_actividad_visible" y madurez null.
+   - Que un competidor paute en un canal es evidencia de mercado: no llames "terreno libre" a un lugar donde otros ya anuncian. Cantidad de anuncios no es inversión ni resultado.
+   - marca (solo de la empresa) = quién anuncia en Google cuando alguien la busca POR SU NOMBRE. Es demanda que ya era suya: si hay anunciantes ajenos, es de lo más importante de la lámina de Google Ads y va en su título o en su conclusión, nombrándolos. Cómo leerlo:
+     · propio true = la empresa cubre su propio nombre. nombra true = el anuncio ajeno dice la marca en su texto; false = solo aparece al buscarla: no afirmes que la compró a propósito.
+     · aSitioPropio true = anuncia otro, pero el clic lleva a un sitio de la empresa: alguien que vende lo suyo. No es un ataque a la marca; lo que hay que validar es qué acuerdo hay y a quién le llega la consulta.
+     · Fijate quién es: un competidor, una inmobiliaria o revendedor que vende lo de la empresa (eso se valida con ella, puede haber un acuerdo), un portal, o alguien de otro rubro que comparte el nombre (ese no se menciona).
+     · "sin_resultados" = en ese momento no vimos anuncios. Nunca "nadie anuncia" ni "la marca está protegida".
+     · No cambia la madurez de google_ads.
+   - Los nombres de las cuentas anunciantes (razones sociales) no van en el informe.
+   Lo que sigue vale para lo que hayas visto por búsqueda, además de lo anterior:
    - El Centro de Transparencia de Anuncios de Google y la Biblioteca de Anuncios de Meta son aplicaciones que se arman con JavaScript: la búsqueda web NO las puede leer. Que una búsqueda común no muestre anuncios no es evidencia de nada.
    - "activa" solo si un resultado de búsqueda muestra un anuncio o una ficha de anunciante de ESA empresa, y lo respaldás con su URL en "fuentes".
-   - SIN esa evidencia, NO devuelvas el bloque: se omite entero y el canal va con madurez null en score_canales. Una lámina que solo dice "a validar" no aporta y no se dibuja.
-   - Nunca escribas "no pauta" ni "no vimos anuncios" como hallazgo del informe: no miramos donde habría que mirar. Lo que hay para decir sobre pauta sin acceso va en el bloque a_validar.
+   - Sin evidencia de ningún tipo (ni tuya ni de mercado), NO devuelvas el bloque: se omite entero y el canal va con madurez null en score_canales. Una lámina que solo dice "a validar" no aporta y no se dibuja.
+   - Nunca escribas "no pauta". Lo que hay para decir sobre pauta sin acceso va en el bloque a_validar.
 
 6. PÁGINAS INTERNAS DEL SITIO DEL CLIENTE (bloque "paginas")
-   - Los facts miran SOLO la home. Acá mirás el resto, que es donde suelen estar los problemas que nadie ve: buscá dentro del dominio del cliente las páginas que más pesan —contacto, "nosotros" o institucional, y las principales de producto o servicio— y leé cómo las tiene indexadas Google.
-   - El listado de URLs internas de los facts te dice qué páginas existen: usalo para elegir cuáles mirar en vez de adivinar. Priorizá las de producto o servicio, que son las que recibe el comprador.
+   - facts.recorrido ya trae el título, la descripción y el formulario de las páginas que leyó el código: no gastes búsquedas en volver a averiguarlos. Acá mirás lo que el código no ve: cómo tiene Google indexadas las páginas que más pesan, y si hay páginas indexadas que el sitio no enlaza.
+   - El listado de páginas de los facts te dice cuáles existen: usalo para elegir cuáles mirar en vez de adivinar. Priorizá las de producto o servicio, que son las que recibe el comprador.
    - De cada una anotá el título y la descripción tal como los muestra el buscador, y qué dicen de cómo está armado el sitio:
      · títulos automáticos o genéricos (el nombre del gestor de contenidos, "Inicio", "Página 2", el nombre de la empresa repetido en todas);
      · páginas sin descripción, o con la misma descripción en todas;
@@ -403,10 +435,12 @@ QUÉ BUSCAR
    - Una página que no puedas leer no entra, o entra con estado "a_validar" y el título en null. No completes su contenido de memoria ni por el nombre de la URL.
    - Hasta 10 páginas. Mejor 4 bien leídas que 10 a medias.
 7. ARQUITECTURA DEL SITIO (bloque "estructura")
-   - Es el cruce de la metodología: cómo piensa la empresa contra cómo busca el comprador. Las búsquedas del punto 1, repartidas en sus dos grupos, son la evidencia principal.
+   - Es el cruce de la metodología: cómo piensa la empresa contra cómo busca el comprador. Las búsquedas del punto 1 te dicen qué ejes importan; en la lámina va lo que el sitio tiene para cada uno, no el resultado de la búsqueda.
    - Cómo se escribe está arriba (estructura, en CÓMO SE ESCRIBE CADA LÁMINA). No devuelvas el bloque viejo "arquitectura": ya no se usa.
    - Este bloque NO cambia la madurez del canal "orden": ese se sigue puntuando solo con los facts y con su rúbrica. Acá explicás; allá se puntúa.
    - Si no pudiste leer suficientes páginas para sostenerlo, omití el bloque. No deduzcas la arquitectura del sitio a partir de la home.
+
+ANTES DE ESCRIBIR EL JSON comprobá que cada competidor tenga sitio propio, que hayas leído su home con leer_pagina y que hayas buscado su Instagram. El sistema lo revisa y te lo devuelve si falta.
 
 REGLAS DE LA INVESTIGACIÓN (tan duras como las de arriba)
 - Solo afirmás lo que la búsqueda devolvió. Todo dato con estado "verificado" lleva en "fuentes" la URL de donde salió, y esa URL tiene que ser una que haya devuelto TU búsqueda en esta corrida. El esquema lo valida: un "verificado" sin fuente no pasa.
@@ -414,7 +448,7 @@ REGLAS DE LA INVESTIGACIÓN (tan duras como las de arriba)
 - No completes con lo que "suele pasar" en el rubro ni con lo que sabías de antes. Si no salió de una búsqueda de esta corrida, no existe.
 - NUNCA cifras de inversión, presupuestos, impresiones ni resultados: no son públicas. Eso queda a validar con accesos, siempre. La CANTIDAD de anuncios que muestra una biblioteca pública sí se puede dar, solo si la viste en una fuente de esta corrida; si no, null.
 - Un bloque del que no conseguiste nada se omite, o va con estado "a_validar" diciendo qué falta mirar. No se rellena.
-- La investigación NO toca la madurez de los cinco canales del sitio: esos se siguen puntuando solo con los facts y con la misma rúbrica. Lo que leas de las páginas internas informa y explica, pero no puntúa: vale también para "orden" y para "busqueda". Con lo que encontraste puntuás, eso sí, los cuatro canales externos de score_canales.
+- La investigación NO toca la madurez de los cinco canales del sitio: esos se siguen puntuando solo con los facts y con la misma rúbrica. Lo que leas por búsqueda o con leer_pagina informa y explica, pero no puntúa (lo de facts.recorrido sí, en "busqueda"). Con lo que encontraste puntuás, eso sí, los cuatro canales externos de score_canales.
 - Lo que leas de las páginas internas no habilita a afirmar ausencias en el sitio. Sigue rigiendo la regla de las vías de contacto: solo se afirma lo detectado, y lo que no aparece se escribe "no lo detectamos" o "no la encontramos indexada".
 - En los textos no pongas URLs crudas ni nombres de herramientas nuestras: las URLs van en "fuentes".
 `.trim();
@@ -427,11 +461,11 @@ function lecturaDePaginas(tope: number): string {
   return `
 LECTURA DE PÁGINAS (herramienta leer_pagina)
 Tenés una segunda herramienta, leer_pagina: le pasás una URL y el sistema lee su código con los mismos recolectores que armaron los facts de la home. Devuelve lo verificado: título, descripción, encabezados, etiquetas de medición (GA4, Tag Manager y lo que carga adentro, píxel de Meta, conversión de Google Ads), tecnología, vías de contacto con los campos del formulario, el código de respuesta y, para otros dominios, la protección del correo.
-- Tope: ${tope} lecturas en toda la auditoría. Repartilas en este orden: (1) la home de cada competidor del mapa del sector (hasta 3); (2) la página de contacto o de presupuesto de UN competidor que tenga formulario, que es lo único que permite comparar su formulario con el del cliente; (3) las páginas del cliente que más pesan y que la home no muestra: presupuesto o cotización, contacto, "nosotros". Las URLs internas de los facts te dicen cuáles existen; para un competidor, probá la ruta de contacto que aparezca en su home leída.
+- Tope: ${tope} lecturas en toda la auditoría. Repartilas en este orden: (1) la home de cada competidor del mapa del sector (hasta 3); (2) la página de contacto o de presupuesto de UN competidor que tenga formulario, que es lo único que permite comparar su formulario con el del cliente; (3) páginas del cliente que facts.recorrido NO haya leído y que pesen: presupuesto o cotización, contacto, "nosotros". Las URLs internas de los facts te dicen cuáles existen; para un competidor, probá la ruta de contacto que aparezca en su home leída.
 - Es un HECHO verificado, con las mismas reglas que los facts: un true se afirma; un false es "no detectado en el código", nunca "no tiene" (puede cargar por JavaScript). Un status 404 o un dominio que no resuelve sí es un error verificado: ese link está roto.
 - La tabla de medición del informe la arma el SISTEMA con estas lecturas. Si no leés la home de un competidor, su columna sale "a validar".
 - Los campos de un formulario leído son la única evidencia válida para la lámina de captación.
-- No leas la home del cliente: ya está en los facts. No leas redes sociales ni directorios: se leen con la búsqueda.
+- No leas la home del cliente ni las páginas que ya están en facts.recorrido: son los mismos recolectores y gastarías el cupo. No leas redes sociales ni directorios: se leen con la búsqueda.
 `.trim();
 }
 
@@ -458,6 +492,7 @@ const CAMPOS_BASE = `{
   "fugas": [{ "titulo": string, "que_se_pierde": string }],
   "plan": [{ "titulo": string, "detalle": string (115) }] (exactamente 6),
   "cierre": { "titular": string },
+  "mensaje_home": { "title": string | null, "descripcion": string | null, "h1": string | null },
   "conclusiones": { "alcance": string (250), "punto_de_partida": string (250), "metodo": string (250), "nota_metodo": string (250), "a_validar": string (430) },
   "score_canales": {
     "google_organico": { "madurez": 1-5 | null, "detalle": string (115) },

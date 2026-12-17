@@ -585,8 +585,18 @@ const conclusiones = z.object({
   a_validar: texto(430),
 });
 
+/** Las palabras textuales de la home que nombran lo que la empresa vende.
+ *  null = esa parte no lo dice. Es la evidencia de la nota de Sitio web y de
+ *  Qué ve Google (rubrica.ts), no un texto del informe. */
+const mensajeHome = z.object({
+  title: z.string().nullable(),
+  descripcion: z.string().nullable(),
+  h1: z.string().nullable(),
+});
+
 /** Los bloques de las láminas, con lo que es obligatorio al GENERAR. */
 const bloquesDeck = {
+  mensaje_home: mensajeHome,
   escena,
   conclusiones,
   score_canales: scoreCanales,
@@ -640,6 +650,7 @@ export const analysisOutput = analysisBase.extend(bloquesDeck).superRefine(topes
 /** El contrato de LECTURA: acepta los informes de antes de analysis-2.0.0,
  *  que no traen los bloques de las láminas. Lo usa lib/diagnostico/results.ts. */
 export const analysisLectura = analysisBase.extend({
+  mensaje_home: mensajeHome.nullish(),
   escena: escena.nullish(),
   conclusiones: conclusiones.nullish(),
   score_canales: scoreCanales.nullish(),

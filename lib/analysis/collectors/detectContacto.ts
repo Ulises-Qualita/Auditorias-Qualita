@@ -55,6 +55,9 @@ export type ContactoFacts = {
   mails: string[];
   /** wa.me / api.whatsapp.com / web.whatsapp */
   whatsapp: boolean;
+  /** Los números de esos links, solo dígitos y tal como están escritos. Vacío
+   *  si el WhatsApp es un botón sin link. */
+  whatsappNumeros: string[];
   /** Formulario de contacto: un <form> con campos de datos, o un grupo de
    *  campos sueltos sin <form> (Framer, Webflow, forms armados en JS que
    *  mandan a WhatsApp). Excluye buscadores y newsletters. */
@@ -91,6 +94,7 @@ function noVerificable(motivo: string): ContactoFacts {
     mailPublicado: false,
     mails: [],
     whatsapp: false,
+    whatsappNumeros: [],
     formulario: false,
     formulariosTotal: 0,
     formulariosSinForm: 0,
@@ -109,7 +113,7 @@ const CAMPO_IGNORADO = /^(submit|button|hidden|image|reset|checkbox|radio)$/i;
 
 /** Campos trampa anti-spam: están en el HTML pero escondidos por CSS, y
  *  ninguna persona los completa. No cuentan como un dato que se pide. */
-const CAMPO_TRAMPA = /honeypot|^website$|^url$|^hp[_-]|_gotcha|^fax$/i;
+const CAMPO_TRAMPA = /honeypot|(^|_)website$|^url$|^hp[_-]|_gotcha|^fax$/i;
 
 /** Un grupo de campos sueltos es un formulario de contacto solo si pide
  *  algo con qué responder: un mail, un teléfono o un mensaje. */
@@ -151,6 +155,13 @@ function limpiarTelefono(crudo: string): string | null {
   return digitos >= 6 ? limpio : null;
 }
 
+/** El número de un link de WhatsApp (wa.me/549…, ?phone=549…), solo dígitos. */
+function numeroDeWhatsapp(href: string): string | null {
+  const crudo = href.match(/wa\.me\/(?:%2B|\+)?([\d\s().-]+)|[?&]phone=(?:%2B|\+)?([\d\s().-]+)/i);
+  const digitos = (crudo?.[1] ?? crudo?.[2] ?? "").replace(/\D/g, "");
+  return digitos.length >= 8 ? digitos : null;
+}
+
 export function detectContacto(html: string): ContactoFacts {
   try {
     const $ = cheerio.load(html);
@@ -174,6 +185,7 @@ export function detectContacto(html: string): ContactoFacts {
 
     const telefonos = new Set<string>();
     const mails = new Set<string>();
+    const whatsappNumeros = new Set<string>();
     let whatsapp = false;
 
     $("a[href]").each((_, el) => {
@@ -187,6 +199,8 @@ export function detectContacto(html: string): ContactoFacts {
         if (mail) mails.add(mail);
       } else if (/(wa\.me|api\.whatsapp\.com|web\.whatsapp\.com|whatsapp:\/\/)/i.test(href)) {
         whatsapp = true;
+        const numero = numeroDeWhatsapp(href);
+        if (numero) whatsappNumeros.add(numero);
       }
     });
 
@@ -321,6 +335,7 @@ export function detectContacto(html: string): ContactoFacts {
       mailPublicado,
       mails: [...mails].slice(0, 6),
       whatsapp,
+      whatsappNumeros: [...whatsappNumeros].slice(0, 6),
       formulario,
       formulariosTotal,
       formulariosSinForm,

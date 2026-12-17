@@ -62,8 +62,13 @@ type ConCanales = Pick<AnalysisLectura, "canales" | "score_canales">;
 /** La madurez de "Sitio web" en la escala del informe: el promedio de los
  *  cuatro canales del sitio que puntúa la rúbrica. */
 export function madurezSitioWeb(canales: AnalysisOutput["canales"]): number {
-  const { sitio, contacto, orden, busqueda } = canales;
-  return Math.round((sitio.madurez + contacto.madurez + orden.madurez + busqueda.madurez) / 4);
+  return Math.round(promedioSitioWeb(canales));
+}
+
+/** Sin redondear, para el score: redondeado, un punto en un solo canal podía
+ *  mover 9 puntos el total. La lámina muestra la madurez redondeada. */
+function promedioSitioWeb({ sitio, contacto, orden, busqueda }: AnalysisOutput["canales"]): number {
+  return (sitio.madurez + contacto.madurez + orden.madurez + busqueda.madurez) / 4;
 }
 
 /** Los seis canales con su madurez, en el orden canónico. Lo usan el score y
@@ -115,7 +120,8 @@ export function computeScores(out: ConCanales) {
     let suma = 0;
     let pesos = 0;
     for (const [clave, , peso] of CANALES_SCORE) {
-      const madurez = seis.find((canal) => canal.clave === clave)?.madurez;
+      const madurez =
+        clave === "sitio" ? promedioSitioWeb(c) : seis.find((canal) => canal.clave === clave)?.madurez;
       if (madurez == null) continue;
       suma += madurez * peso;
       pesos += peso;

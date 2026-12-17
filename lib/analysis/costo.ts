@@ -146,8 +146,12 @@ export function usoInicial(modelo: string): UsoAnalisis {
  *  reproceso desde la consola, un evento repetido— entra como `previo`. Así un
  *  diagnóstico no puede pagar dos veces el tope entero.
  *
+ *  Eran USD 4: con Opus 5.5 la reserva para cerrar y corregir se lleva 3,68,
+ *  así que se dejaba de investigar a los USD 0,32 (ABV, 2026-12-17: 11 de 28
+ *  búsquedas). Con 6 queda margen hasta ~USD 2,30.
+ *
  *  Se puede mover con AUDITORIA_MAX_USD. */
-export const TOPE_USD_AUDITORIA = 4;
+export const TOPE_USD_AUDITORIA = 6;
 
 export function topeUsdAuditoria(): number {
   const crudo = process.env.AUDITORIA_MAX_USD?.trim();

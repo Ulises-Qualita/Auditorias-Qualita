@@ -7,6 +7,8 @@ import { inspectGtm } from "./collectors/inspectGtm";
 import { detectTech, type TechFacts } from "./collectors/detectTech";
 import { detectContacto, type ContactoFacts } from "./collectors/detectContacto";
 import { checkDmarc, normalizarDominio, type DmarcFacts } from "./collectors/checkDmarc";
+import { crawlSite, type Recorrido } from "./collectors/crawlSite";
+import type { DatosMercado } from "./collectors/mercado";
 import { pageSpeed, sinMedicion, type PageSpeedFacts } from "./collectors/pageSpeed";
 
 /** Recolección determinista de hechos del sitio.
@@ -23,8 +25,11 @@ import { pageSpeed, sinMedicion, type PageSpeedFacts } from "./collectors/pageSp
 /** 1.4.0: PageSpeed activo (timeout 45 s + reintento) y datos de visitantes
  *  reales de CrUX en `pageSpeed.crux`.
  *  1.5.0: PageSpeed con las 4 categorías de Lighthouse (`puntajes`) y las
- *  auditorías que fallan (`mejoras`). */
-export const COLLECT_VERSION = "collect-1.5.0";
+ *  auditorías que fallan (`mejoras`).
+ *  1.6.0: recorrido del sitio más allá de la home (`recorrido`): páginas
+ *  internas, sitios vinculados y las cuentas de medición de cada uno. Suma los
+ *  ids de píxel y los números de WhatsApp. */
+export const COLLECT_VERSION = "collect-1.6.0";
 
 /** Lo mínimo que necesita el recolector. Coincide con `companies`. */
 export type CompanyInput = {
@@ -48,10 +53,15 @@ export type SiteFacts = {
   seo: SeoFacts | null;
   tracking: TrackingFacts | null;
   tech: TechFacts | null;
-  /** Vías de contacto de la HOME (no de todo el sitio: solo bajamos esa). */
+  /** Vías de contacto de la HOME. Lo del resto del sitio está en `recorrido`. */
   contacto: ContactoFacts | null;
   dmarc: DmarcFacts | null;
   pageSpeed: PageSpeedFacts;
+  /** El sitio más allá de la home. null si no se pudo recorrer. */
+  recorrido: Recorrido | null;
+  /** Anuncios y ficha de Google de la empresa, desde analysis-2.5.0. Lo suma
+   *  prepararAnalisis, solo en modo live. */
+  mercado?: DatosMercado | null;
 
   /** Todo lo que no se pudo verificar, en texto legible. Va derecho al
    *  informe como "a validar": es la garantía anti-invención. */
@@ -62,6 +72,9 @@ export type CollectOptions = {
   /** Medición de PageSpeed ya hecha. La función de Inngest la corre en su
    *  propio step (tarda ~50 s) y la pasa acá; sin ella, se mide ahora. */
   pageSpeed?: PageSpeedFacts;
+  /** Recorrido ya hecho, también en su propio step. undefined = hacerlo ahora;
+   *  null = se intentó y no se pudo. */
+  recorrido?: Recorrido | null;
 };
 
 export async function collect(
@@ -100,6 +113,7 @@ export async function collect(
       contacto: null,
       dmarc: null,
       pageSpeed: sinMedicion("Sin sitio web para medir"),
+      recorrido: null,
       warnings,
     };
   }
@@ -157,6 +171,21 @@ export async function collect(
     }
   }
 
+  const recorrido =
+    opciones.recorrido !== undefined
+      ? opciones.recorrido
+      : resultadoFetch.ok
+        ? await recorrerSitio(finalUrl)
+        : null;
+  if (resultadoFetch.ok && !recorrido) {
+    warnings.push("Páginas internas: no se pudo recorrer el sitio más allá de la home. A confirmar.");
+  }
+  for (const sitio of recorrido?.dominios ?? []) {
+    if (!sitio.abierto && sitio.relacion !== "principal") {
+      warnings.push(`${sitio.dominio}: el sitio lo enlaza, pero no lo pudimos abrir. A confirmar si está en línea.`);
+    }
+  }
+
   agregarWarningsDmarc(dmarc, domain, warnings);
   agregarWarningsContacto(contacto, warnings);
 
@@ -193,8 +222,19 @@ export async function collect(
     contacto,
     dmarc,
     pageSpeed: velocidad,
+    recorrido,
     warnings,
   };
+}
+
+/** El recorrido nunca corta el diagnóstico: sin él, queda la home. */
+export async function recorrerSitio(url: string): Promise<Recorrido | null> {
+  try {
+    return await crawlSite(url);
+  } catch (error) {
+    console.warn("[analysis] falló el recorrido del sitio:", error);
+    return null;
+  }
 }
 
 /** Cinturón de seguridad: ningún recolector debería tirar (todos tienen su

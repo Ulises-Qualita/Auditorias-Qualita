@@ -7,6 +7,7 @@ import { detectTech } from "./collectors/detectTech";
 import { detectTracking, sumarGtm } from "./collectors/detectTracking";
 import { fetchSite } from "./collectors/fetchSite";
 import { inspectGtm } from "./collectors/inspectGtm";
+import { consultarMercado, type DatosMercado } from "./collectors/mercado";
 import { parseSeo } from "./collectors/parseSeo";
 
 /** La herramienta `leer_pagina`: el modelo pide una URL y el CÓDIGO la lee.
@@ -26,7 +27,7 @@ import { parseSeo } from "./collectors/parseSeo";
  *  Los mismos límites que la home: HTML inicial, sin ejecutar JavaScript. Lo
  *  que no se detecta no es ausencia. */
 
-export const LECTURAS_VERSION = "lecturas-1.0.0";
+export const LECTURAS_VERSION = "lecturas-1.1.0";
 
 /** Tope de lecturas por auditoría: hasta 3 homes de competidores y el resto
  *  para páginas internas del cliente (presupuesto, contacto, nosotros). Cada
@@ -42,7 +43,8 @@ export const herramientaLectura: Anthropic.Messages.Tool = {
     "Lee el HTML inicial de una página pública con los recolectores de Qualita y devuelve lo verificado: " +
     "título, descripción, encabezados, etiquetas de medición (GA4, Tag Manager y lo que carga adentro, píxel de Meta, " +
     "conversión de Google Ads), tecnología, vías de contacto con los campos del formulario, el código de respuesta " +
-    "y, para dominios que no son el del cliente, la protección del correo (DMARC). No ejecuta JavaScript: lo que " +
+    "y, para dominios que no son el del cliente, la protección del correo (DMARC). De un competidor trae además " +
+    "\"mercado\": sus anuncios en Google y en Meta y su ficha de Google. No ejecuta JavaScript: lo que " +
     "no detecta puede cargar por JavaScript y no es ausencia. Usala para la home de cada competidor del mapa del " +
     `sector y para páginas internas del cliente que importan (presupuesto, contacto, nosotros). Tope: ${MAX_LECTURAS} lecturas.`,
   input_schema: {
@@ -53,6 +55,10 @@ export const herramientaLectura: Anthropic.Messages.Tool = {
         type: "string",
         enum: ["cliente", "competidor"],
         description: "Si la página es del sitio del cliente o de un competidor.",
+      },
+      nombre: {
+        type: "string",
+        description: "El nombre comercial del competidor, para buscar sus anuncios y su ficha. Solo con para = competidor.",
       },
     },
     required: ["url", "para"],
@@ -93,6 +99,9 @@ export type LecturaPagina = {
   /** Solo para dominios que no son el del cliente (el del cliente ya está en
    *  los facts). */
   dmarc: { exists: boolean | null; policy: string | null } | null;
+  /** Anuncios y ficha del competidor, la primera vez que se lee su sitio.
+   *  null en las demás lecturas. */
+  mercado?: DatosMercado | null;
   leidaEn: string;
 };
 
@@ -100,6 +109,7 @@ export async function leerPagina(
   url: string,
   para: "cliente" | "competidor",
   dominioCliente: string | null,
+  mercado: { nombre: string | null; provincia: string | null } | null = null,
 ): Promise<LecturaPagina> {
   const leidaEn = new Date().toISOString();
   const normalizada = /^https?:\/\//i.test(url.trim()) ? url.trim() : `https://${url.trim()}`;
@@ -129,7 +139,18 @@ export async function leerPagina(
     leidaEn,
   };
 
-  if (!descarga.ok || !descarga.html) return base;
+  // Los anuncios y la ficha no dependen de que su home abra.
+  const datosMercado =
+    mercado && dominio && esOtroDominio
+      ? consultarMercado({
+          nombre: mercado.nombre?.trim() || dominio.split(".")[0],
+          dominio,
+          provincia: mercado.provincia,
+          html: descarga.html,
+        })
+      : Promise.resolve(null);
+
+  if (!descarga.ok || !descarga.html) return { ...base, mercado: await datosMercado };
   const html = descarga.html;
 
   // Cada recolector tiene su try/catch, pero una página rara no puede tirar
@@ -156,6 +177,7 @@ export async function leerPagina(
 
   return {
     ...base,
+    mercado: await datosMercado,
     titulo: seo?.title ?? null,
     descripcion: seo?.metaDescription ?? null,
     h1: seo?.h1Texts.slice(0, 3) ?? [],
@@ -196,16 +218,37 @@ export function resultadoParaModelo(lectura: LecturaPagina): string {
  *  un error en vez de leer: el modelo tiene que seguir con lo que tiene. */
 /** Las lecturas de una corrida. `reservadas` cuenta también las que están
  *  en curso: las de una misma respuesta corren en paralelo. */
-export type RegistroLecturas = { reservadas: number; lecturas: LecturaPagina[] };
+export type RegistroLecturas = {
+  reservadas: number;
+  lecturas: LecturaPagina[];
+  /** Dominios con los anuncios y la ficha ya pedidos: cada consulta gasta
+   *  cupo, y de un competidor se leen varias páginas. */
+  conMercado: string[];
+};
+
+/** De cuántos competidores se consultan anuncios y ficha. */
+export const MAX_MERCADOS = 4;
+
+/** Reserva la consulta de mercado de un dominio, o dice que no va. */
+export function reservarMercado(registro: Pick<RegistroLecturas, "conMercado">, url: string): boolean {
+  const dominio = normalizarDominio(/^https?:\/\//i.test(url.trim()) ? url : `https://${url.trim()}`);
+  if (!dominio || registro.conMercado.includes(dominio) || registro.conMercado.length >= MAX_MERCADOS) return false;
+  registro.conMercado.push(dominio);
+  return true;
+}
+
+export const dominiosConMercado = (lecturas: LecturaPagina[]) =>
+  lecturas.flatMap((l) => (l.mercado ? [l.mercado.dominio] : []));
 
 export function registroInicial(): RegistroLecturas {
-  return { reservadas: 0, lecturas: [] };
+  return { reservadas: 0, lecturas: [], conMercado: [] };
 }
 
 export async function ejecutarLecturas(
   respuesta: Anthropic.Message,
   registro: RegistroLecturas,
   dominioCliente: string | null,
+  provincia: string | null = null,
 ): Promise<Anthropic.ToolResultBlockParam[]> {
   const pedidos = respuesta.content.filter(
     (bloque): bloque is Anthropic.ToolUseBlock => bloque.type === "tool_use",
@@ -217,7 +260,7 @@ export async function ejecutarLecturas(
         return { type: "tool_result", tool_use_id: pedido.id, is_error: true, content: "Herramienta desconocida" };
       }
 
-      const entrada = pedido.input as { url?: unknown; para?: unknown } | null;
+      const entrada = pedido.input as { url?: unknown; para?: unknown; nombre?: unknown } | null;
       const url = typeof entrada?.url === "string" ? entrada.url : "";
       const para = entrada?.para === "cliente" ? "cliente" : "competidor";
       if (!url) {
@@ -236,7 +279,9 @@ export async function ejecutarLecturas(
       }
       registro.reservadas += 1;
 
-      const lectura = await leerPagina(url, para, dominioCliente);
+      const nombre = typeof entrada?.nombre === "string" ? entrada.nombre : null;
+      const mercado = para === "competidor" && reservarMercado(registro, url) ? { nombre, provincia } : null;
+      const lectura = await leerPagina(url, para, dominioCliente, mercado);
       registro.lecturas.push(lectura);
       return { type: "tool_result", tool_use_id: pedido.id, content: resultadoParaModelo(lectura) };
     }),

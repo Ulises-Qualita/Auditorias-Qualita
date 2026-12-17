@@ -43,7 +43,7 @@ export async function checkDmarc(domain: string): Promise<DmarcFacts> {
   }
 
   try {
-    const registros = await conTimeout(resolveTxt(`_dmarc.${limpio}`), TIMEOUT_MS);
+    const registros = await leerTxt(`_dmarc.${limpio}`);
 
     // Cada registro TXT puede venir partido en varios strings de 255 bytes.
     const unidos = registros.map((partes) => partes.join("").trim());
@@ -78,6 +78,35 @@ export async function checkDmarc(domain: string): Promise<DmarcFacts> {
           : `No se pudo consultar el DNS (${codigo ?? "error desconocido"})`,
     };
   }
+}
+
+/** Primero el DNS de la máquina; si falla (no si responde que no hay registro),
+ *  la misma consulta por HTTPS. Hay redes donde el DNS local rechaza a Node y
+ *  el dato quedaba "a validar" sin motivo. */
+async function leerTxt(nombre: string): Promise<string[][]> {
+  try {
+    return await conTimeout(resolveTxt(nombre), TIMEOUT_MS);
+  } catch (error) {
+    const codigo = (error as { code?: string }).code;
+    if (codigo === "ENOTFOUND" || codigo === "ENODATA") throw error;
+    const registros = await txtPorHttps(nombre).catch(() => null);
+    if (!registros) throw error;
+    return registros;
+  }
+}
+
+/** null = esta vía tampoco pudo responder. Lista vacía = no hay registro. */
+async function txtPorHttps(nombre: string): Promise<string[][] | null> {
+  const respuesta = await fetch(`https://dns.google/resolve?name=${encodeURIComponent(nombre)}&type=TXT`, {
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
+  if (!respuesta.ok) return null;
+  const datos = (await respuesta.json()) as { Status?: number; Answer?: Array<{ type: number; data: string }> };
+  // 0 = respondió; 3 = el nombre no existe. Cualquier otro código es una falla.
+  if (datos.Status !== 0 && datos.Status !== 3) return null;
+  return (datos.Answer ?? [])
+    .filter((registro) => registro.type === 16)
+    .map((registro) => [registro.data.replace(/"\s+"/g, "").replace(/^"|"$/g, "")]);
 }
 
 function leerPolitica(registro: string, clave: "p" | "sp"): PoliticaDmarc | null {

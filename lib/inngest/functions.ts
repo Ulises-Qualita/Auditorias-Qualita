@@ -1,5 +1,7 @@
 import { NonRetriableError } from "inngest";
-import { medirVelocidad } from "@/lib/analysis/analyze";
+import { medirMercado, medirRecorrido, medirVelocidad } from "@/lib/analysis/analyze";
+import type { Recorrido } from "@/lib/analysis/collectors/crawlSite";
+import type { DatosMercado } from "@/lib/analysis/collectors/mercado";
 import type { PageSpeedFacts } from "@/lib/analysis/collectors/pageSpeed";
 import { enviarInformeListo, ErrorMailTransitorio } from "@/lib/email/informeListo";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -62,7 +64,18 @@ export const runAnalysisFn = inngest.createFunction(
       medirVelocidad(diagnosticId),
     )) as PageSpeedFacts | null;
 
-    const resultado = await analizarPorPasos(step, diagnosticId, velocidad);
+    // El recorrido del sitio, también aparte y tampoco tira.
+    const recorrido = (await step.run("recorrido", () =>
+      medirRecorrido(diagnosticId),
+    )) as Recorrido | null;
+
+    // Los anuncios y la ficha de la empresa (SerpApi y Apify). Tampoco tira: sin
+    // cupo, esos datos quedan "a validar" y la auditoría sigue.
+    const mercado = (await step.run("mercado", () =>
+      medirMercado(diagnosticId, recorrido),
+    )) as DatosMercado | null;
+
+    const resultado = await analizarPorPasos(step, diagnosticId, velocidad, recorrido, mercado);
 
     // El mail con el link, en su propio step: si Resend falla se reintenta
     // solo esto (el análisis ya quedó memorizado). Un fallo permanente —dominio

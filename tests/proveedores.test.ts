@@ -1,0 +1,62 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/** El aviso de cupo del panel. El módulo guarda la respuesta en memoria: cada
+ *  test lo importa de nuevo. */
+
+const avisos = async (serpapi: Response | Error, apify: Response | Error) => {
+  vi.resetModules();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      const r = url.includes("serpapi") ? serpapi : apify;
+      if (r instanceof Error) throw r;
+      return r;
+    }),
+  );
+  return (await import("@/lib/consola/proveedores")).avisosDeProveedores();
+};
+const serpapi = (queda: number) =>
+  Response.json({ api_key: "secreta", account_email: "x@y.com", searches_per_month: 250, total_searches_left: queda });
+const apify = (usado: number) =>
+  Response.json({
+    data: {
+      monthlyUsageCycle: { endAt: "2027-01-15T12:00:00.000Z" },
+      limits: { maxMonthlyUsageUsd: 5 },
+      current: { monthlyUsageUsd: usado },
+    },
+  });
+
+beforeEach(() => {
+  vi.stubEnv("SERPAPI_API_KEY", "secreta");
+  vi.stubEnv("APIFY_TOKEN", "secreto");
+});
+
+describe("avisosDeProveedores", () => {
+  it("con cupo no avisa nada", async () => {
+    expect(await avisos(serpapi(200), apify(1))).toEqual([]);
+  });
+
+  it("avisa cuando se terminó y cuando queda poco, sin exponer la cuenta", async () => {
+    const lista = await avisos(serpapi(0), apify(4.8));
+    expect(lista.map((a) => [a.proveedor, a.nivel])).toEqual([["SerpApi", "agotado"], ["Apify", "poco"]]);
+    expect(lista[1].detalle).toContain("USD 4,80 de 5,00");
+    expect(lista[1].detalle).toContain("15/1");
+    expect(JSON.stringify(lista)).not.toMatch(/secret|x@y/);
+  });
+
+  it("avisa si rechazan la clave", async () => {
+    const lista = await avisos(new Response("", { status: 401 }), apify(0));
+    expect(lista).toMatchObject([{ proveedor: "SerpApi", nivel: "clave" }]);
+  });
+
+  it("si el proveedor no responde, no inventa un aviso", async () => {
+    expect(await avisos(new Error("red"), new Response("", { status: 500 }))).toEqual([]);
+  });
+
+  it("sin claves no consulta", async () => {
+    vi.stubEnv("SERPAPI_API_KEY", "");
+    vi.stubEnv("APIFY_TOKEN", "");
+    expect(await avisos(serpapi(0), apify(5))).toEqual([]);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});

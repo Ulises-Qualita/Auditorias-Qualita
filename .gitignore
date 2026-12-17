@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# material interno con datos de clientes y prospectos (no se versiona)
+/docs/Contexto/

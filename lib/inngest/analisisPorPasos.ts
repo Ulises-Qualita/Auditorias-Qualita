@@ -2,7 +2,9 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { anthropic, NonRetriableError, type GetStepTools } from "inngest";
 
 import {
+  aplicarRevision,
   armarConversacion,
+  contenedorDe,
   ERROR_SIN_MODELO,
   ERROR_TOPE_GASTO,
   ERROR_TOPE_PREVIO,
@@ -15,15 +17,18 @@ import {
   MAX_VUELTAS_LECTURA,
   mensajeCorreccion,
   mensajesDeCierre,
-  pedidoCierre,
+  pautaVista,
   prepararAnalisis,
   registrarLlamada,
   validarRespuesta,
   type Interpretacion,
+  type MotivoCierre,
   type Preparacion,
   type RunAnalysisResult,
 } from "@/lib/analysis/analyze";
 import { configEsfuerzo } from "@/lib/analysis/modelos";
+import type { Recorrido } from "@/lib/analysis/collectors/crawlSite";
+import type { DatosMercado } from "@/lib/analysis/collectors/mercado";
 import type { PageSpeedFacts } from "@/lib/analysis/collectors/pageSpeed";
 import {
   acumularUso,
@@ -32,7 +37,8 @@ import {
   usoInicial,
   type UsoAnalisis,
 } from "@/lib/analysis/costo";
-import { ejecutarLecturas, type LecturaPagina } from "@/lib/analysis/lecturas";
+import { dominiosConMercado, ejecutarLecturas, type LecturaPagina } from "@/lib/analysis/lecturas";
+import { pedidoDeRevision } from "@/lib/analysis/revision";
 import {
   armarInvestigacion,
   conBusquedasRestantes,
@@ -64,11 +70,13 @@ export async function analizarPorPasos(
   step: Step,
   diagnosticId: string,
   velocidad: PageSpeedFacts | null,
+  recorrido?: Recorrido | null,
+  mercado?: DatosMercado | null,
 ): Promise<Extract<RunAnalysisResult, { ok: true }>> {
   // Los fallos transitorios no se escriben desde los steps: se relanzan para
   // que Inngest reintente, y si se agotan los reintentos, el `onFailure` de
   // la función marca el diagnóstico. Los permanentes sí se escriben enseguida.
-  const opciones = { marcarFalloTransitorio: false, pageSpeed: velocidad ?? undefined };
+  const opciones = { marcarFalloTransitorio: false, pageSpeed: velocidad ?? undefined, recorrido, mercado };
 
   const preparado = await step.run("preparar", async () => {
     const salida = await prepararAnalisis(diagnosticId, opciones);
@@ -113,6 +121,9 @@ export async function analizarPorPasos(
   // memorizadas: al reconstruir la función da lo mismo que la primera vez.
   const topeUsd = topeUsdAuditoria();
   let cerrando = false;
+  // El informe que ya validó, mientras se hace la revisión (revision.ts). Desde
+  // ahí ningún fallo tira la corrida: se guarda este.
+  let validado: Extract<Interpretacion, { ok: true }>["output"] | null = null;
 
   const uso = (): UsoAnalisis =>
     respuestas.reduce((total, r) => acumularUso(total, r.usage), usoInicial(conversacion.modelo));
@@ -122,13 +133,16 @@ export async function analizarPorPasos(
       : null;
   // Permanente por defecto: el step que guarda no vuelve a llamar a Claude, así
   // que reintentarlo daría el mismo fallo.
-  const fallo = (error: string, retriable = false): Interpretacion => ({
-    ok: false,
-    error,
+  const fallo = (error: string, retriable = false): Interpretacion =>
+    validado
+      ? exito(validado)
+      : { ok: false, error, uso: uso(), investigacion: investigacion(null), lecturas, retriable };
+  const exito = (output: Extract<Interpretacion, { ok: true }>["output"]): Interpretacion => ({
+    ok: true,
+    output,
     uso: uso(),
-    investigacion: investigacion(null),
+    investigacion: investigacion(output),
     lecturas,
-    retriable,
   });
 
   // El tope es por diagnóstico: lo que ya pagaron corridas anteriores (un
@@ -154,7 +168,7 @@ export async function analizarPorPasos(
     // Los tipos del adaptador de Inngest son de una API vieja (no conocen
     // web_search ni pause_turn), pero el cuerpo y la respuesta pasan crudos:
     // se probó con una llamada real. Por eso los casts.
-    const respuesta = (await step.ai.infer(`claude-${n}`, {
+    const llamada = step.ai.infer(`claude-${n}`, {
       model: modelo,
       body: {
         system: conversacion.system,
@@ -164,10 +178,13 @@ export async function analizarPorPasos(
         // siguientes releen el contexto ya leído al 10% del precio (ver
         // pedirAnalisis en analyze.ts).
         cache_control: { type: "ephemeral" },
-        ...(cerrando ? { tool_choice: { type: "none" } } : {}),
+        ...(cerrando ? { tool_choice: { type: "none" } } : contenedorDe(respuestas.at(-1))),
         ...configEsfuerzo(conversacion.modelo),
       } as never,
-    })) as unknown as Anthropic.Message;
+    });
+    // Si la API se cae durante la revisión, vale el informe que ya validó.
+    const respuesta = (await (validado ? llamada.catch(() => null) : llamada)) as unknown as Anthropic.Message | null;
+    if (!respuesta) return cerrar(step, "guardar", prep, () => fallo("La revisión no respondió"));
     respuestas.push(respuesta);
 
     // Al libro de gasto apenas vuelve: si algo falla después, lo pagado quedó.
@@ -182,25 +199,20 @@ export async function analizarPorPasos(
     const abierto =
       (respuesta.stop_reason === "tool_use" && vueltasLectura < MAX_VUELTAS_LECTURA) ||
       (respuesta.stop_reason === "pause_turn" && pausas < MAX_PAUSAS);
+    // Sin presupuesto o sin búsquedas no se sigue investigando. Las lecturas
+    // que ya pidió sí se hacen (abajo): las corre nuestro código, no suman
+    // llamadas a Claude, y la tabla de la competencia sale de ahí. Después, a
+    // cerrar: la próxima llamada va sin herramientas.
+    let cierre: MotivoCierre | null = null;
     if (abierto) {
       const permiso = permisoGasto(uso(), topeUsd, previo);
       if (permiso === "cortar") return cerrar(step, "guardar", prep, () => fallo(ERROR_TOPE_GASTO(topeUsd)));
-      if (permiso === "cerrar") {
-        // Se deja de investigar: lo que el modelo pidió queda sin hacer y la
-        // próxima llamada va sin herramientas.
-        cerrando = true;
-        mensajes.push(...mensajesDeCierre(respuesta, "presupuesto"));
-        continue;
-      }
+      if (permiso === "cerrar") cierre = "presupuesto";
+      else if (conversacion.conBusqueda && busquedasRestantes() <= 0) cierre = "busquedas";
+      if (cierre) cerrando = true;
     }
-
-    // Sin búsquedas no se sigue investigando. Las lecturas que ya pidió sí se
-    // hacen (abajo): las corre nuestro código y la tabla de la competencia
-    // sale de ahí. Después, a cerrar.
-    const sinBusquedas = abierto && conversacion.conBusqueda && busquedasRestantes() <= 0;
-    if (sinBusquedas && respuesta.stop_reason === "pause_turn") {
-      cerrando = true;
-      mensajes.push(...mensajesDeCierre(respuesta, "busquedas"));
+    if (cierre && respuesta.stop_reason === "pause_turn") {
+      mensajes.push(...mensajesDeCierre(respuesta, cierre));
       continue;
     }
 
@@ -210,22 +222,30 @@ export async function analizarPorPasos(
       // tope vale para toda la corrida aunque cada vuelta sea otro step.
       const hechas = lecturas.length;
       const salida = await step.run(`lecturas-${n}`, async () => {
-        const registro = { reservadas: hechas, lecturas: [] as LecturaPagina[] };
-        const resultados = await ejecutarLecturas(respuesta, registro, prep.facts.domain);
+        const registro = {
+          reservadas: hechas,
+          lecturas: [] as LecturaPagina[],
+          conMercado: dominiosConMercado(lecturas),
+        };
+        const resultados = await ejecutarLecturas(
+          respuesta,
+          registro,
+          prep.facts.domain,
+          prep.company.province,
+        );
         return { resultados, nuevas: registro.lecturas };
       });
       lecturas.push(...(salida.nuevas as LecturaPagina[]));
       const resultados = salida.resultados as Anthropic.ToolResultBlockParam[];
+      // Al seguir, SOLO los tool_result: un texto al lado cierra el turno.
       mensajes.push(
-        { role: "assistant", content: respuesta.content },
-        {
-          role: "user",
-          content: sinBusquedas
-            ? [...resultados, { type: "text", text: pedidoCierre("busquedas") }]
-            : resultados,
-        },
+        ...(cierre
+          ? mensajesDeCierre(respuesta, cierre, resultados)
+          : [
+              { role: "assistant" as const, content: respuesta.content },
+              { role: "user" as const, content: resultados },
+            ]),
       );
-      if (sinBusquedas) cerrando = true;
       continue;
     }
 
@@ -249,18 +269,24 @@ export async function analizarPorPasos(
       );
     }
 
+    if (validado) {
+      const revisado = aplicarRevision(validado, respuesta);
+      return cerrar(step, "guardar", prep, () => exito(revisado));
+    }
+
     // La validación es pura (sale de una respuesta ya memorizada): no hace
     // falta un step para ella.
     const evaluado = validarRespuesta(respuesta);
     if (evaluado.ok) {
       const output = evaluado.output;
-      return cerrar(step, "guardar", prep, () => ({
-        ok: true,
-        output,
-        uso: uso(),
-        investigacion: investigacion(output),
-        lecturas,
-      }));
+      const pedido =
+        conversacion.conBusqueda && !cerrando && permisoGasto(uso(), topeUsd, previo) === "seguir"
+          ? pedidoDeRevision(output, lecturas, extraerBusquedas(respuestas), busquedasRestantes(), pautaVista(prep.facts))
+          : null;
+      if (!pedido) return cerrar(step, "guardar", prep, () => exito(output));
+      validado = output;
+      mensajes.push({ role: "assistant", content: respuesta.content }, { role: "user", content: pedido });
+      continue;
     }
 
     if (correcciones >= INTENTOS_VALIDACION - 1) {

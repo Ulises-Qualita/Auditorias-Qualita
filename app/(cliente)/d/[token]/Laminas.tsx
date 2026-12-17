@@ -3,13 +3,23 @@ import Image from "next/image";
 import { Mulish } from "next/font/google";
 
 import type { CanalPuntuado } from "@/lib/analysis/score";
-import type { Deteccion, HechosInforme } from "@/lib/diagnostico/hechos";
+import type { Deteccion, HechosInforme, MarcaInforme, SitiosInforme } from "@/lib/diagnostico/hechos";
 import {
   nivelDeScore,
   type DiagnosticResults,
   type LecturaInforme,
 } from "@/lib/diagnostico/results";
 import { WHATSAPP_QUALITA } from "../../_components/contacto";
+import {
+  Destinos,
+  EnCuantasAparece,
+  GrillaPaginas,
+  leerDestinos,
+  MapaDeCuentas,
+  quienesOcupan,
+  ResultadoGoogle,
+  SobreLaMarca,
+} from "./Graficos";
 import s from "./informe.module.css";
 
 /** Las láminas del informe, una por lámina de docs/auditoria-ejemplo.html y
@@ -24,7 +34,7 @@ import s from "./informe.module.css";
 const mulish = Mulish({
   variable: "--font-mulish",
   subsets: ["latin"],
-  weight: ["400", "600", "700", "800", "900"],
+  weight: ["300", "400", "600", "700", "800", "900"],
   style: ["normal", "italic"],
   display: "swap",
 });
@@ -159,6 +169,8 @@ type Barra = {
   nombre: string;
   valor: string | null | undefined;
   destacada?: boolean;
+  /** Qué decir si no hay número: "no vimos" no es lo mismo que no haber mirado. */
+  vacio?: string;
 };
 
 /** Un gráfico de barras horizontales. El ancho es relativo al mayor valor. */
@@ -192,7 +204,7 @@ function Barras({
               : 0;
           return (
             <div className={s.bar} key={`${barra.nombre}-${i}`}>
-              <span className={s.lab} title={barra.nombre}>
+              <span className={cx(s.lab, barra.destacada && s.labPropia)} title={barra.nombre}>
                 {barra.nombre}
               </span>
               <div className={s.track}>
@@ -207,8 +219,14 @@ function Barras({
                     }}
                   />
                 )}
-                <span className={cx(s.val, n === null && s.valPend)}>
-                  {n === null ? "a validar" : barra.valor}
+                <span
+                  className={cx(
+                    s.val,
+                    barra.destacada && s.valPropia,
+                    n === null && s.valPend,
+                  )}
+                >
+                  {n === null ? (barra.vacio ?? "a validar") : barra.valor}
                 </span>
               </div>
             </div>
@@ -324,7 +342,14 @@ export function Alcance({
   empresa,
   pg,
   conclusion,
-}: Comun & { conclusion: string | null }) {
+  canales,
+  sitios,
+}: Comun & {
+  conclusion: string | null;
+  /** Los cuatro canales de entrada con lo que se vio en cada uno. */
+  canales: Array<{ nombre: string; dato: string | null }>;
+  sitios: SitiosInforme | null;
+}) {
   return (
     <Lamina
       tono="light"
@@ -336,10 +361,16 @@ export function Alcance({
     >
       <div className={s.flow}>
         <div className={s.chan}>
-          <div className={s.chip}>Google orgánico</div>
-          <div className={s.chip}>Google Ads</div>
-          <div className={s.chip}>Meta Ads</div>
-          <div className={s.chip}>Redes + ficha de Google</div>
+          {canales.map((canal) => (
+            <div className={s.chip} key={canal.nombre}>
+              <span>
+                <span className={s.chipNombre}>{canal.nombre}</span>
+                <span className={cx(s.chipDato, !canal.dato && s.chipPend)}>
+                  {canal.dato ?? "a validar"}
+                </span>
+              </span>
+            </div>
+          ))}
         </div>
         <div className={s.arcol} aria-hidden="true">
           <span className={s.ar}>→</span>
@@ -348,7 +379,7 @@ export function Alcance({
           <span className={s.ar}>→</span>
         </div>
         <div className={s.site}>
-          <h3>SITIO WEB</h3>
+          <h3>{sitios ? `${sitios.filas.length} SITIOS WEB` : "SITIO WEB"}</h3>
           <p>
             Acá aterriza todo.
             <br />
@@ -368,7 +399,9 @@ export function Alcance({
             Una consulta registrada, con origen, tipo de comprador y volumen.
             <br />
             <br />
-            Es lo que permite saber qué rinde y qué no.
+            {sitios?.analyticsSeparadas
+              ? `Hoy se reparte en al menos ${sitios.totales.analytics} cuentas de Analytics, ninguna común a todos los sitios.`
+              : "Es lo que permite saber qué rinde y qué no."}
           </p>
         </div>
       </div>
@@ -489,22 +522,22 @@ export function Titulos({
       conclusion={bloque.conclusion}
     >
       <div className={s.cmp}>
+        <div className={s.cmpColh}>HOY · el título que le da a Google</div>
         <div className={s.cmpVacio} />
-        <div className={s.cmpColh}>HOY · lo que Google muestra</div>
-        <div className={s.cmpVacio} />
-        <div className={s.cmpColh}>DEBERÍA · lo que el comprador leería</div>
+        <div className={s.cmpColh}>DEBERÍA · el que leería el comprador</div>
         {bloque.filas.map((fila, i) => (
           <Fragment key={i}>
-            <div className={s.rh}>{fila.pagina}</div>
-            <div className={s.now}>{fila.hoy}</div>
+            <ResultadoGoogle empresa={empresa} pagina={fila.pagina} titulo={fila.hoy} />
             <div className={s.a} aria-hidden="true">
               →
             </div>
-            <div className={s.should}>{fila.deberia}</div>
+            <ResultadoGoogle empresa={empresa} pagina={fila.pagina} titulo={fila.deberia} bien />
           </Fragment>
         ))}
       </div>
-      {bloque.nota && <div className={s.note}>{bloque.nota}</div>}
+      <div className={s.note}>
+        Vista simulada: Google puede mostrar otro título. {bloque.nota}
+      </div>
     </Lamina>
   );
 }
@@ -517,16 +550,9 @@ export function Home({
   empresa,
   pg,
   bloque,
-  busquedas = [],
 }: Comun & {
   bloque: NonNullable<DiagnosticResults["home"]>;
-  /** Las búsquedas del comprador relevadas en esta corrida. Llenan el panel
-   *  derecho cuando la empresa no tiene argumentos escondidos en otra página:
-   *  el contraste de la lámina pasa a ser lo que muestra la home contra lo que
-   *  la gente escribe en Google. */
-  busquedas?: Array<{ keyword: string; aparece: "si" | "no" | "no_concluyente" }>;
 }) {
-  const conBusquedas = !bloque.escondido && busquedas.length > 0;
   return (
     <Lamina
       tono="dark"
@@ -536,7 +562,7 @@ export function Home({
       titulo={bloque.titulo}
       conclusion={bloque.conclusion}
     >
-      <div className={cx(s.two, !bloque.escondido && !conBusquedas && s.twoArriba)}>
+      <div className={bloque.escondido ? s.two : s.uno}>
         <div className={s.panel}>
           <h3>Lo que ve quien entra</h3>
           <Viñetas items={bloque.ve_quien_entra} />
@@ -547,23 +573,6 @@ export function Home({
             </>
           )}
         </div>
-        {conBusquedas && (
-          <div className={s.panel}>
-            <h3>Lo que buscan los clientes</h3>
-            <ul className={s.b}>
-              {busquedas.slice(0, 5).map((busqueda, i) => (
-                <li key={i}>
-                  «{busqueda.keyword}»
-                  {busqueda.aparece === "si" ? (
-                    <span className={s.apareceSi}> · aparece</span>
-                  ) : busqueda.aparece === "no" ? (
-                    <span className={s.apareceNo}> · no aparece</span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
         {bloque.escondido && (
           <div className={s.panel}>
             <h3>Lo que solo está en {bloque.escondido.donde}</h3>
@@ -672,20 +681,15 @@ export function Captacion({
       titulo={bloque.titulo}
       conclusion={bloque.conclusion}
     >
-      <div className={s.two}>
+      <div className={bloque.competidor ? s.two : s.uno}>
         <TarjetaFormulario form={bloque.propio} oscuro={false} />
-        {bloque.competidor ? (
-          <TarjetaFormulario form={bloque.competidor} oscuro />
-        ) : (
-          <div className={cx(s.capt, s.captDk)}>
-            <h3>Competencia</h3>
-            <p className={s.captVacio}>
-              No leímos un formulario de la competencia para comparar. Queda a
-              validar.
-            </p>
-          </div>
-        )}
+        {bloque.competidor && <TarjetaFormulario form={bloque.competidor} oscuro />}
       </div>
+      {!bloque.competidor && (
+        <div className={s.note}>
+          No leímos un formulario de la competencia para comparar: queda a validar.
+        </div>
+      )}
     </Lamina>
   );
 }
@@ -700,11 +704,22 @@ const MARCA_EJE = {
   no: ["✕", s.crs],
 } as const;
 
+/** Las búsquedas se cuentan en la lámina de Google orgánico: acá se sacan los
+ *  ítems que las repiten, salvo que el eje quede vacío. */
+const sinBusquedas = (items: string[]) => {
+  const propios = items.filter((item) => !/→\s*(no\s+)?aparece/i.test(item));
+  return propios.length > 0 ? propios : items;
+};
+
 export function Estructura({
   empresa,
   pg,
   bloque,
-}: Comun & { bloque: NonNullable<DiagnosticResults["estructura"]> }) {
+  paginas,
+}: Comun & {
+  bloque: NonNullable<DiagnosticResults["estructura"]>;
+  paginas: HechosInforme["paginas"];
+}) {
   return (
     <Lamina
       tono="dark"
@@ -723,11 +738,12 @@ export function Estructura({
               <div className={s.st}>
                 <span className={clase}>{simbolo}</span> {eje.estado}
               </div>
-              <Viñetas items={eje.items} />
+              <Viñetas items={sinBusquedas(eje.items)} />
             </div>
           );
         })}
       </div>
+      {paginas && <GrillaPaginas paginas={paginas} />}
     </Lamina>
   );
 }
@@ -762,12 +778,11 @@ function FilaRanking({ ranking }: { ranking: Seo["rankings"][number] }) {
 }
 
 export function Organico({ empresa, pg, seo }: Comun & { seo: Seo }) {
-  const a = seo.rankings.filter((r) => r.grupo !== "b");
-  const b = seo.rankings.filter((r) => r.grupo === "b");
-  const columnas: Array<[string, Seo["rankings"]]> = [
-    [seo.grupo_a ?? "Donde ya aparece", a],
-    [seo.grupo_b ?? "Donde todavía no", b],
+  const grupos: Array<[string, Seo["rankings"]]> = [
+    [seo.grupo_a ?? "Donde ya aparece", seo.rankings.filter((r) => r.grupo !== "b")],
+    [seo.grupo_b ?? "Donde todavía no", seo.rankings.filter((r) => r.grupo === "b")],
   ];
+  const ocupan = quienesOcupan(seo.rankings);
   return (
     <Lamina
       tono="light"
@@ -775,20 +790,37 @@ export function Organico({ empresa, pg, seo }: Comun & { seo: Seo }) {
       pg={pg}
       kicker="Google orgánico"
       titulo={seo.titulo}
-      arriba
       conclusion={seo.conclusion}
     >
-      <div className={s.org}>
-        {columnas
-          .filter(([, filas]) => filas.length > 0)
-          .map(([titulo, filas]) => (
-            <div className={s.orgCol} key={titulo}>
-              <div className={s.ch}>{titulo}</div>
-              {filas.map((ranking, j) => (
-                <FilaRanking ranking={ranking} key={j} />
-              ))}
+      <div className={s.orgDos}>
+        <div>
+          <div className={cx(s.ct, s.ctMg)}>En cuántas aparece {empresa}</div>
+          <EnCuantasAparece rankings={seo.rankings} />
+          {ocupan.length > 0 && (
+            <div className={s.ocupan}>
+              <Barras
+                titulo="Quiénes se repiten en esos resultados"
+                magenta
+                barras={ocupan}
+                colorBase={s.fNv}
+                colorDestacado={s.fMg}
+                nota="Cantidad de búsquedas en las que los vimos."
+              />
             </div>
-          ))}
+          )}
+        </div>
+        <div className={s.orgLista}>
+          {grupos
+            .filter(([, filas]) => filas.length > 0)
+            .map(([titulo, filas]) => (
+              <Fragment key={titulo}>
+                <div className={s.ch}>{titulo}</div>
+                {filas.map((ranking, j) => (
+                  <FilaRanking ranking={ranking} key={j} />
+                ))}
+              </Fragment>
+            ))}
+        </div>
       </div>
       {seo.nota && <div className={s.note}>{seo.nota}</div>}
     </Lamina>
@@ -801,16 +833,36 @@ export function Organico({ empresa, pg, seo }: Comun & { seo: Seo }) {
 
 type Pauta = NonNullable<DiagnosticResults["google_ads"]>;
 
-const aBarras = (barras: NonNullable<Pauta["comparativa"]>): Barra[] =>
+const aBarras = (
+  barras: NonNullable<Pauta["comparativa"]>,
+  noVistos: string[] = [],
+): Barra[] =>
   barras.map((barra) => ({
     nombre: barra.nombre,
     valor: barra.valor,
     destacada: barra.propio,
+    vacio: noVistos.includes(barra.nombre) ? "no vimos" : undefined,
   }));
 
-export function GoogleAds({ empresa, pg, pauta }: Comun & { pauta: Pauta }) {
+/** noVistos: los que se consultaron y no mostraron anuncios (InformeDeck). */
+type ConPauta = { pauta: Pauta; noVistos: string[] };
+
+export function GoogleAds({
+  empresa,
+  pg,
+  pauta,
+  noVistos,
+  marca,
+}: Comun & ConPauta & { marca: MarcaInforme | null }) {
   const comparativa = pauta.comparativa ?? [];
-  const anunciantes = pauta.anunciantes ?? [];
+  // Un panel lleno de "no vimos" no dice nada: en ese caso va en la nota.
+  const conMarca = marca?.some((b) => b.ajenos.length > 0 || b.cubre) ?? false;
+  const anunciantes = conMarca ? [] : (pauta.anunciantes ?? []);
+  const notaMarca =
+    marca && !conMarca
+      ? `Al buscar ${marca.map((b) => `“${b.termino}”`).join(", ")} no vimos anuncios en ese momento.`
+      : null;
+  const nota = [pauta.nota, notaMarca].filter(Boolean).join(" ") || null;
   return (
     <Lamina
       tono="dark"
@@ -820,25 +872,27 @@ export function GoogleAds({ empresa, pg, pauta }: Comun & { pauta: Pauta }) {
       titulo={pauta.titulo}
       conclusion={pauta.conclusion}
     >
-      <div className={cx(s.two, s.twoArriba)}>
+      <div className={anunciantes.length > 0 || conMarca ? cx(s.two, s.twoArriba) : s.uno}>
         {comparativa.length > 0 ? (
           <Barras
             titulo={
               pauta.comparativa_titulo ??
               "Anuncios en el Centro de Transparencia (AR)"
             }
-            barras={aBarras(comparativa)}
+            barras={aBarras(comparativa, noVistos)}
             colorBase={s.fLv}
             colorDestacado={s.fCo}
-            nota={anunciantes.length > 0 ? pauta.nota : null}
+            nota={nota}
           />
         ) : (
           <div className={cx(s.infobox, s.infoboxDk)} style={{ marginTop: 0 }}>
             <h3>Lo que se vio</h3>
             <p>{pauta.hallazgo}</p>
+            {nota && <div className={s.note}>{nota}</div>}
           </div>
         )}
-        {anunciantes.length > 0 ? (
+        {conMarca && <SobreLaMarca marca={marca!} empresa={empresa} />}
+        {anunciantes.length > 0 && (
           <Barras
             titulo={
               pauta.anunciantes_titulo ??
@@ -848,8 +902,6 @@ export function GoogleAds({ empresa, pg, pauta }: Comun & { pauta: Pauta }) {
             colorBase={s.fMg}
             colorDestacado={s.fCo}
           />
-        ) : (
-          <div>{pauta.nota && <div className={s.note}>{pauta.nota}</div>}</div>
         )}
       </div>
     </Lamina>
@@ -860,9 +912,10 @@ export function GoogleAds({ empresa, pg, pauta }: Comun & { pauta: Pauta }) {
 /* 12. Meta Ads                                                        */
 /* ================================================================== */
 
-export function MetaAds({ empresa, pg, pauta }: Comun & { pauta: Pauta }) {
+export function MetaAds({ empresa, pg, pauta, noVistos }: Comun & ConPauta) {
   const comparativa = pauta.comparativa ?? [];
   const destinos = pauta.destinos ?? [];
+  const repartos = leerDestinos(destinos);
   return (
     <Lamina
       tono="light"
@@ -880,7 +933,7 @@ export function MetaAds({ empresa, pg, pauta }: Comun & { pauta: Pauta }) {
               "Anuncios activos en la Biblioteca de Meta (AR)"
             }
             magenta
-            barras={aBarras(comparativa)}
+            barras={aBarras(comparativa, noVistos)}
             colorBase={s.fNv}
             colorDestacado={s.fMg}
             nota={pauta.nota}
@@ -896,9 +949,11 @@ export function MetaAds({ empresa, pg, pauta }: Comun & { pauta: Pauta }) {
           {destinos.length > 0 && (
             <div className={s.infobox}>
               <h3>A dónde llevan el clic</h3>
-              {destinos.map((destino, i) => (
-                <p key={i}>{destino}</p>
-              ))}
+              {repartos ? (
+                <Destinos repartos={repartos} />
+              ) : (
+                destinos.map((destino, i) => <p key={i}>{destino}</p>)
+              )}
             </div>
           )}
           {pauta.explicacion && (
@@ -946,7 +1001,13 @@ export function RedesFicha({
       titulo={bloque.titulo}
       conclusion={bloque.conclusion}
     >
-      <div className={cx(s.two, s.twoArriba)}>
+      <div
+        className={
+          hayNumeros(seguidores) && hayNumeros(resenas)
+            ? cx(s.two, s.twoArriba)
+            : s.uno
+        }
+      >
         {hayNumeros(seguidores) && (
           <Barras
             titulo="Seguidores en Instagram"
@@ -1046,61 +1107,133 @@ const SIMBOLO: Record<Celda, [string, string, string]> = {
   "?": ["—", s.med, "a validar"],
 };
 
+/** Los mismos datos de la tabla, con una fila por empresa: al lado del mapa de
+ *  cuentas no entra una columna por competidor. */
+const ROTULO_CORTO: Record<FilaMedicion, string> = {
+  ga4: "GA4",
+  gtm: "Tag Mgr.",
+  pixel: "Píxel",
+  ads: "Conv. Ads",
+  dmarc: "DMARC",
+};
+
+function CeldaMedicion({ celda }: { celda: Celda }) {
+  const [simbolo, clase, texto] = SIMBOLO[celda];
+  return (
+    <td className={cx(s.tc, clase)} title={texto}>
+      <span aria-label={texto}>{simbolo}</span>
+    </td>
+  );
+}
+
+/** Con un solo sitio, la tabla ✓/✕ contra la competencia. Con varios, además
+ *  el mapa de qué cuentas comparten (recorrido del código). Una sola lámina:
+ *  eran dos y decían lo mismo. */
 export function Medicion({
   empresa,
   pg,
   bloque,
   columnas,
+  sitios,
 }: Comun & {
-  bloque: NonNullable<DiagnosticResults["medicion_deck"]>;
+  bloque: DiagnosticResults["medicion_deck"] | null;
   columnas: ColumnaMedicion[];
+  sitios: SitiosInforme | null;
 }) {
+  const separados = sitios?.analyticsSeparadas || sitios?.pixelesSeparados;
+  const leyenda =
+    "✓ detectado · ✕ no detectado en el código de la home (puede cargar por JavaScript) · — a validar.";
   return (
     <Lamina
       tono="light"
       empresa={empresa}
       pg={pg}
       kicker="Medición"
-      titulo={bloque.titulo}
-      conclusion={bloque.conclusion}
+      titulo={
+        bloque?.titulo ??
+        (separados
+          ? `${sitios?.filas.length} sitios, sin una medición común a todos`
+          : "Qué se mide hoy y qué no")
+      }
+      conclusion={
+        bloque?.conclusion ??
+        (separados
+          ? "Unificar las cuentas es el paso previo a comparar qué sitio trae cada consulta."
+          : null)
+      }
     >
-      <div className={s.tablaScroll}>
-        <table className={s.tbl}>
-          <thead>
-            <tr>
-              <th />
-              {columnas.map((columna) => (
-                <th className={s.tc} key={columna.nombre}>
-                  {columna.nombre}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {FILAS_MEDICION.map(([fila, rotulo]) => (
-              <tr key={fila}>
-                <td>{rotulo}</td>
-                {columnas.map((columna) => {
-                  const [simbolo, clase, texto] = SIMBOLO[columna.celdas[fila]];
-                  return (
-                    <td
-                      className={cx(s.tc, clase)}
-                      key={columna.nombre}
-                      title={texto}
-                    >
-                      <span aria-label={texto}>{simbolo}</span>
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className={s.note}>
-        {bloque.nota ? `${bloque.nota} ` : ""}✓ detectado · ✕ no detectado en el
-        código de la home (puede cargar por JavaScript) · — a validar.
-      </div>
+      {sitios ? (
+        <div className={s.medDos}>
+          <div>
+            <div className={cx(s.ct, s.ctMg)}>Qué cuentas comparten sus sitios</div>
+            <MapaDeCuentas sitios={sitios} />
+            <div className={s.note}>
+              Cada columna es una cuenta distinta; una columna llena está en todos
+              los sitios. Cuenta lo detectado en las páginas leídas: puede haber
+              más. De quién es cada una se valida con accesos.
+            </div>
+          </div>
+          <div>
+            <div className={cx(s.ct, s.ctMg)}>Contra la competencia (home)</div>
+            <div className={s.tablaScroll}>
+              <table className={cx(s.tbl, s.tblChica)}>
+                <thead>
+                  <tr>
+                    <th />
+                    {FILAS_MEDICION.map(([fila, rotulo]) => (
+                      <th className={s.tc} key={fila} title={rotulo}>
+                        {ROTULO_CORTO[fila]}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {columnas.map((columna) => (
+                    <tr key={columna.nombre}>
+                      <td>{columna.nombre}</td>
+                      {FILAS_MEDICION.map(([fila]) => (
+                        <CeldaMedicion celda={columna.celdas[fila]} key={fila} />
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className={s.note}>{leyenda} DMARC protege el correo del dominio.</div>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className={s.tablaScroll}>
+            <table className={s.tbl}>
+              <thead>
+                <tr>
+                  <th />
+                  {columnas.map((columna) => (
+                    <th className={s.tc} key={columna.nombre}>
+                      {columna.nombre}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {FILAS_MEDICION.map(([fila, rotulo]) => (
+                  <tr key={fila}>
+                    <td>{rotulo}</td>
+                    {columnas.map((columna) => (
+                      <CeldaMedicion celda={columna.celdas[fila]} key={columna.nombre} />
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className={s.note}>
+            {bloque?.nota ? `${bloque.nota} ` : ""}
+            {leyenda}
+          </div>
+        </>
+      )}
     </Lamina>
   );
 }
