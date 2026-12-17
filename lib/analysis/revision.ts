@@ -46,6 +46,15 @@ export function pedidoDeRevision(
     );
   }
 
+  // Un competidor del que no se vio ni un anuncio ni una etiqueta no marca la
+  // vara del mercado. El que declaró la empresa se queda igual.
+  const inactivos = puedeBuscar ? competidores.filter((c) => c.origen === "detectado" && sinActividad(c.sitio, lecturas)) : [];
+  if (inactivos.length > 0 && lecturas.length < MAX_LECTURAS) {
+    pendientes.push(
+      `De ${inactivos.map((c) => c.nombre).join(", ")} no vimos anuncios ni medición: no sirve de referencia. Reemplazalo por otro que sí tenga actividad (quien anuncia en las búsquedas del comprador o aparece en ellas), leé su home y anotá el cambio en "descartes". Si de verdad no hay otro mejor, dejalo y decí en por_que_compite por qué importa igual.`,
+    );
+  }
+
   if (pautaPropia.google && !output.google_ads) {
     pendientes.push("facts.mercado trae anuncios en Google (de la empresa, o de otros sobre su marca) y falta el bloque google_ads: escribilo.");
   }
@@ -58,7 +67,7 @@ export function pedidoDeRevision(
     "El JSON está bien, pero quedó trabajo pendiente que tenés presupuesto para hacer:",
     ...pendientes.map((texto) => `- ${texto}`),
     "Hacelo ahora. Si la home de un competidor enlaza una página de contacto con formulario, leé una para la lámina de captación.",
-    'Después devolvé un JSON con SOLO los campos de primer nivel que cambian, cada uno completo (por ejemplo "mapa_sector", "sector", "captacion", "google_ads", "meta_ads", "medicion_deck", "redes_ficha", "score_canales"). Lo que no mandes queda como estaba. Valen las mismas reglas y los mismos topes: lo que sigas sin poder ver va "a validar". Solo JSON.',
+    'Después devolvé un JSON con SOLO los campos de primer nivel que cambian, cada uno completo (por ejemplo "mapa_sector", "descartes", "sector", "captacion", "google_ads", "meta_ads", "medicion_deck", "redes_ficha", "score_canales"). Lo que no mandes queda como estaba. Valen las mismas reglas y los mismos topes: lo que sigas sin poder ver va "a validar". Solo JSON.',
   ].join("\n");
 }
 
@@ -92,6 +101,19 @@ export async function completarLecturas(
       ),
   );
   return [...lecturas, ...nuevas];
+}
+
+function sinActividad(sitio: string | null | undefined, lecturas: LecturaPagina[]): boolean {
+  const dominio = sitio ? normalizarDominio(sitio) : null;
+  const suyas = lecturas.filter((l) => dominio !== null && l.dominio === dominio);
+  const mercado = suyas.find((l) => l.mercado)?.mercado;
+  const etiquetas = suyas.find((l) => l.tracking)?.tracking;
+  if (!mercado || !etiquetas) return false;
+  return (
+    mercado.googleAds.estado === "sin_resultados" &&
+    mercado.metaAds.estado === "sin_resultados" &&
+    !(etiquetas.ga4 || etiquetas.gtm || etiquetas.metaPixel || etiquetas.googleAdsConversion)
+  );
 }
 
 function sinLectura(output: AnalysisOutput, lecturas: LecturaPagina[]) {

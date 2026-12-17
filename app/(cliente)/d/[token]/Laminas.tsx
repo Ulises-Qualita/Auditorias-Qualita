@@ -3,7 +3,7 @@ import Image from "next/image";
 import { Mulish } from "next/font/google";
 
 import type { CanalPuntuado } from "@/lib/analysis/score";
-import type { Deteccion, HechosInforme, MarcaInforme, SitiosInforme } from "@/lib/diagnostico/hechos";
+import type { ConsultasInforme, Deteccion, HechosInforme, MarcaInforme, SitiosInforme } from "@/lib/diagnostico/hechos";
 import {
   nivelDeScore,
   type DiagnosticResults,
@@ -18,6 +18,7 @@ import {
   MapaDeCuentas,
   quienesOcupan,
   ResultadoGoogle,
+  QuienRecibe,
   SobreLaMarca,
 } from "./Graficos";
 import s from "./informe.module.css";
@@ -695,6 +696,33 @@ export function Captacion({
 }
 
 /* ================================================================== */
+/* 8 bis. Quién recibe la consulta                                     */
+/* ================================================================== */
+
+/** Quién recibe la consulta: la escribe el código, con hechos. */
+export function Consultas({ empresa, pg, filas }: Comun & { filas: ConsultasInforme }) {
+  const ajenas = filas.filter((f) => f.tercero);
+  const terceros = [...new Set(ajenas.map((f) => f.tercero))].join(" y ");
+  const sitios = new Set(ajenas.map((f) => f.sitio)).size;
+  const cuantos = sitios === 1 ? "Un sitio" : `${sitios} sitios`;
+  return (
+    <Lamina
+      tono="light"
+      empresa={empresa}
+      pg={pg}
+      kicker="Sitio web · Quién recibe la consulta"
+      titulo={`${cuantos} de ${empresa} ${sitios === 1 ? "tiene" : "tienen"} una página que deja la consulta en ${terceros}.`}
+      conclusion={`${ajenas.some((f) => f.enlazada) ? `El propio sitio de ${empresa} lleva a una página así. ` : ""}Una visita que llega por la marca puede terminar en el WhatsApp de otra empresa. Falta validar qué acuerdo hay y quién sigue esas consultas.`}
+    >
+      <QuienRecibe filas={filas} empresa={empresa} />
+      <div className={s.note}>
+        Comparamos el WhatsApp de cada página con el del sitio principal de {empresa} y con el que publica {terceros} en su propia web.
+      </div>
+    </Lamina>
+  );
+}
+
+/* ================================================================== */
 /* 9. Arquitectura                                                     */
 /* ================================================================== */
 
@@ -1249,7 +1277,9 @@ export function Sector({
   pg,
   bloque,
   filas,
+  descartes,
 }: Comun & {
+  descartes: Array<{ nombre: string; motivo: string }>;
   bloque: NonNullable<DiagnosticResults["sector"]>;
   filas: Array<{ nombre: string; celdas: Celdas | null }>;
 }) {
@@ -1292,6 +1322,12 @@ export function Sector({
           </tbody>
         </table>
       </div>
+      {descartes.length > 0 && (
+        <div className={s.note}>
+          <b>También aparecieron y no se comparan:</b>{" "}
+          {descartes.map((d) => `${d.nombre} (${d.motivo.replace(/\.$/, "")})`).join(" · ")}
+        </div>
+      )}
       <div className={s.badge2}>
         <div className={s.ub}>
           <h4>Urgencia</h4>

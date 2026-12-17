@@ -15,6 +15,7 @@ import {
   Cierre,
   columnaCompetidor,
   columnaPropia,
+  Consultas,
   Estructura,
   GoogleAds,
   Home,
@@ -106,6 +107,7 @@ export function Informe({
       : null,
     results.modelo ? ["modelo", (pg) => <Modelo empresa={empresa} pg={pg} bloque={results.modelo!} />] : null,
     results.captacion ? ["captacion", (pg) => <Captacion empresa={empresa} pg={pg} bloque={results.captacion!} />] : null,
+    hechos?.consultas ? ["consultas", (pg) => <Consultas empresa={empresa} pg={pg} filas={hechos.consultas!} />] : null,
     results.estructura ? ["estructura", (pg) => <Estructura empresa={empresa} pg={pg} bloque={results.estructura!} paginas={hechos?.paginas ?? null} />] : null,
     results.seo?.titulo && results.seo.rankings.length > 0
       ? ["organico", (pg) => <Organico empresa={empresa} pg={pg} seo={results.seo!} />]
@@ -155,6 +157,7 @@ export function Informe({
               empresa={empresa}
               pg={pg}
               bloque={results.sector!}
+              descartes={results.descartes ?? []}
               filas={competidores.map((c) => ({ nombre: c.nombre, celdas: c.celdas ?? null }))}
             />
           ),

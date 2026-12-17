@@ -62,6 +62,9 @@ export type HechosInforme = {
   /** Quién anuncia en Google al buscar a la empresa por su nombre, solo con
    *  las búsquedas que se pudieron hacer. null si no se hizo ninguna. */
   marca: MarcaInforme | null;
+  /** Quién recibe la consulta en cada versión de los otros sitios. null si
+   *  ninguna lleva a otra empresa: no hay nada que mostrar. */
+  consultas: ConsultasInforme | null;
   /** Qué les falta a las páginas leídas del sitio principal. null si se
    *  leyeron muy pocas para decir algo. */
   paginas: { leidas: number; sinDescripcion: number; sinH1: number } | null;
@@ -72,6 +75,17 @@ export type MarcaInforme = Array<{
   termino: string;
   ajenos: Array<{ nombre: string; aSitioPropio: boolean }>;
   cubre: boolean;
+}>;
+
+/** Sin los números: solo de quién son. */
+export type ConsultasInforme = Array<{
+  sitio: string;
+  /** "/" es la página principal del sitio. */
+  version: string;
+  empresa: boolean;
+  tercero: string | null;
+  sinIdentificar: boolean;
+  enlazada: boolean;
 }>;
 
 export type SitiosInforme = {
@@ -133,6 +147,7 @@ export function extraerHechos(raw: unknown): HechosInforme | null {
     sitios: proyectarSitios(f.recorrido),
     paginas: proyectarPaginas(f.recorrido),
     marca: proyectarMarca(f.mercado?.marca),
+    consultas: proyectarConsultas(f.recorrido),
   };
 }
 
@@ -149,6 +164,21 @@ function proyectarMarca(
     ajenos: b.anunciantes.filter((a) => !a.propio).map((a) => ({ nombre: a.nombre, aSitioPropio: a.aSitioPropio ?? false })),
     cubre: b.anunciantes.some((a) => a.propio),
   }));
+}
+
+function proyectarConsultas(r: z.infer<typeof factsSchema>["recorrido"]): ConsultasInforme | null {
+  const todas = r?.consultas ?? [];
+  if (!todas.some((c) => c.tercero)) return null;
+  return todas
+    .map((c) => ({
+      sitio: c.dominio,
+      version: new URL(c.url).pathname.replace(/\/+$/, "") || "/",
+      empresa: c.empresa,
+      tercero: c.tercero,
+      sinIdentificar: c.sinIdentificar > 0,
+      enlazada: c.enlazada,
+    }))
+    .sort((a, b) => a.sitio.localeCompare(b.sitio) || a.version.localeCompare(b.version));
 }
 
 /** Con menos páginas que estas, "3 de 4" no describe un sitio. */

@@ -1615,6 +1615,75 @@ ul.b li::before {
 .grillaRotulo {
   font-size: 1.45em;
 }
+.recibeCab,
+.recibeFila {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.7fr) minmax(0, 1fr);
+  gap: 2em;
+  align-items: center;
+}
+.recibeCab span {
+  font-size: 1.2em;
+  font-weight: 700;
+  color: var(--navy);
+}
+.recibeSitio {
+  margin-top: 0.9em;
+  padding: 0.9em 0;
+  border-top: 1px solid var(--linea);
+}
+.recibeFila {
+  padding: 0.55em 0;
+}
+.recibeFila > span {
+  font-size: 1.6em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.recibeFila > span:last-child {
+  font-weight: 700;
+  color: var(--magenta);
+}
+.recibeFila small {
+  display: block;
+  font-size: 0.75em;
+  font-weight: 400;
+  color: var(--apagado);
+}
+.recibeFila i {
+  position: relative;
+  height: 1px;
+  background: var(--magenta);
+}
+.recibeFila i::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: -0.35em;
+  width: 0.7em;
+  height: 0.7em;
+  border-radius: 50%;
+  background: var(--magenta);
+}
+.recibeAjena i {
+  height: 0;
+  background: none;
+  border-top: 1px dashed var(--falta);
+}
+.recibeAjena i::after {
+  background: #fff;
+  border: 1px solid var(--falta);
+}
+.recibeAjena > span:last-child {
+  color: var(--falta);
+}
+@container (max-width: 760px) {
+  .recibeCab,
+  .recibeFila {
+    grid-template-columns: minmax(0, 1.5fr) 2.4em minmax(0, 1.3fr);
+    gap: 1.2em;
+  }
+}
 .marcaLista {
   margin: 0;
 }

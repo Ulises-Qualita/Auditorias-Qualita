@@ -11,7 +11,7 @@ import { completarActivos, completarCaptacion } from "./completar";
 import { pageSpeed, sinMedicion, type PageSpeedFacts } from "./collectors/pageSpeed";
 import { acumularUso, permisoGasto, topeUsdAuditoria, usoInicial, type UsoAnalisis } from "./costo";
 import { ajustarMedicion } from "./fragmentacion";
-import { avisosDeMercado, consultarMercado, MERCADO_VERSION, terminosDeMarca, type DatosMercado } from "./collectors/mercado";
+import { avisosDeMercado, consultarMercado, MERCADO_VERSION, terminosDeMarca, type DatosMercado, type QuienAnuncia } from "./collectors/mercado";
 import { completarMercado, fuentesDelCodigo, sinBarra } from "./completarMercado";
 import { completarLecturas, fusionar, pedidoDeRevision } from "./revision";
 import { aplicarRubrica } from "./rubrica";
@@ -23,6 +23,7 @@ import { analysisOutput, type AnalysisOutput } from "./schema";
 import { computeScores } from "./score";
 import {
   ejecutarLecturas,
+  herramientaAnunciantes,
   herramientaLectura,
   LECTURAS_VERSION,
   MAX_LECTURAS,
@@ -99,8 +100,11 @@ import {
  *  una sola lámina; las conclusiones dicen la consecuencia, no el resumen. Las
  *  notas no cambian.
  *  2.7.0: quién anuncia en Google al buscar la marca (mercado-1.1.0). No
- *  cambia la nota. */
-export const ANALYSIS_VERSION = "analysis-2.7.0";
+ *  cambia la nota.
+ *  2.8.0: quién recibe la consulta en cada versión de los otros sitios
+ *  (collect-1.7.0), y los competidores se eligen entre quienes pagan anuncios
+ *  en las búsquedas del comprador, con los descartes explicados. */
+export const ANALYSIS_VERSION = "analysis-2.8.0";
 
 /** Queda guardado en `diagnostics.method_version`: dice con qué recolección y
  *  con qué prompt se generó este informe. Sin esto, un informe viejo no se
@@ -499,6 +503,7 @@ export async function guardarAnalisis(
       // Lo que leyó el código con `leer_pagina`: la tabla de medición de la
       // competencia sale de acá, no de lo que el modelo diga que vio.
       lecturas,
+      ...(interpretacion.anunciantes?.length ? { anunciantes_categoria: interpretacion.anunciantes } : {}),
     };
 
     // 7. Queda en 'preliminary': todavía lo tiene que revisar un humano.
@@ -679,6 +684,8 @@ export type Interpretacion =
       uso: UsoAnalisis | null;
       investigacion: Investigacion | null;
       lecturas: LecturaPagina[];
+      /** Lo que devolvió ver_anunciantes, para la consola. */
+      anunciantes?: QuienAnuncia[];
     }
   | {
       ok: false;
@@ -759,7 +766,7 @@ export async function armarConversacion(
   return {
     modelo,
     system: buildSystemPrompt(opcionesPrompt),
-    herramientas: [...(herramienta ? [herramienta] : []), herramientaLectura],
+    herramientas: [...(herramienta ? [herramienta, herramientaAnunciantes] : []), herramientaLectura],
     primerMensaje: buildUserMessage(company, facts, opcionesPrompt),
     conBusqueda: herramienta !== null,
     tope,
@@ -1079,6 +1086,7 @@ async function pedirAnalisis(
         uso,
         investigacion: registrarInvestigacion(output),
         lecturas: lecturas.lecturas,
+        anunciantes: lecturas.anunciantes.hechas,
       };
     }
 

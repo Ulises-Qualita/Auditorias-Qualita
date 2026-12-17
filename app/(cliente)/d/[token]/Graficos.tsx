@@ -1,4 +1,4 @@
-import type { HechosInforme, MarcaInforme, SitiosInforme } from "@/lib/diagnostico/hechos";
+import type { ConsultasInforme, HechosInforme, MarcaInforme, SitiosInforme } from "@/lib/diagnostico/hechos";
 import type { DiagnosticResults } from "@/lib/diagnostico/results";
 import s from "./informe.module.css";
 
@@ -192,6 +192,41 @@ export function SobreLaMarca({ marca, empresa }: { marca: MarcaInforme; empresa:
       <div className={s.note}>
         Anuncios que mostró Google Argentina el día del relevamiento. Cambian según la hora, el lugar y quién busca.
       </div>
+    </div>
+  );
+}
+
+/* ---------------- Quién recibe la consulta ---------------- */
+
+export function QuienRecibe({ filas, empresa }: { filas: ConsultasInforme; empresa: string }) {
+  const sitios = [...new Set(filas.map((f) => f.sitio))];
+  return (
+    <div className={s.recibe}>
+      <div className={s.recibeCab} aria-hidden="true">
+        <span>La página que se abre</span>
+        <span />
+        <span>De quién es el WhatsApp</span>
+      </div>
+      {sitios.map((sitio) => (
+        <div className={s.recibeSitio} key={sitio}>
+          {filas
+            .filter((f) => f.sitio === sitio)
+            .map((f) => (
+              <div className={`${s.recibeFila} ${f.tercero ? s.recibeAjena : ""}`} key={f.version}>
+                <span>
+                  {sitio}
+                  {f.version !== "/" && <b>{f.version}</b>}
+                  {f.enlazada && <small>enlazada desde el sitio de {empresa}</small>}
+                </span>
+                <i aria-hidden="true" />
+                <span>
+                  {[f.empresa ? empresa : null, f.tercero].filter(Boolean).join(" y ") || "a validar"}
+                  {f.sinIdentificar && (f.empresa || f.tercero) && <small>y otro número, a validar</small>}
+                </span>
+              </div>
+            ))}
+        </div>
+      ))}
     </div>
   );
 }

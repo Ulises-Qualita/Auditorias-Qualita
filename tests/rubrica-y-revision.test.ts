@@ -90,6 +90,22 @@ describe("revisión de lo investigado", () => {
     expect(pedidoDeRevision(datos, [lectura("at.com")], [busqueda("atdevelopers instagram")], 10)).toBeNull();
   });
 
+  it("pide reemplazar a un competidor sin anuncios ni medición, salvo que lo declare la empresa", () => {
+    const leida = (estado: string, ga4: boolean) =>
+      ({
+        dominio: "pride.com",
+        mercado: { googleAds: { estado: "sin_resultados" }, metaAds: { estado } },
+        tracking: { ga4, gtm: false, metaPixel: false, googleAdsConversion: false },
+      }) as never;
+    const pedir = (origen: string, l: never) =>
+      pedidoDeRevision(informe({ ...competidor("Pride", "https://pride.com", "1K"), origen }), [l], [], 10);
+    expect(pedir("detectado", leida("sin_resultados", false))).toMatch(/Pride no vimos anuncios ni medición/);
+    expect(pedir("declarado", leida("sin_resultados", false))).toBeNull();
+    expect(pedir("detectado", leida("sin_resultados", true))).toBeNull();
+    // No haber podido consultar no es falta de actividad.
+    expect(pedir("detectado", leida("no_consultado", false))).toBeNull();
+  });
+
   it("sin búsquedas disponibles solo pide lecturas", () => {
     expect(pedidoDeRevision(informe(competidor("Portland", null)), [], [], 0)).toBeNull();
   });

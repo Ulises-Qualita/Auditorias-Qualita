@@ -313,6 +313,8 @@ const analysisBase = z.object({
 
   /** "Dónde está la vara del mercado": un competidor por fila. */
   mapa_sector: z.array(competidor).max(5).nullish(),
+  /** Quiénes aparecieron y no se compararon, con el porqué (analysis-2.8.0). */
+  descartes: z.array(z.object({ nombre: texto(40), motivo: texto(85) })).max(4).nullish(),
 
   /** La ficha del negocio en Google, con lo público (rating, reseñas, rubro). */
   ficha_google: z

@@ -25,10 +25,14 @@ import { destinosDeEtiqueta, inspectGtm, type GtmContenedor } from "./inspectGtm
 /** Tope de páginas del sitio principal. Alcanza para las secciones y las fichas
  *  de una PyME; un e-commerce grande queda muestreado (`cortado: true`). */
 const MAX_PAGINAS = 30;
-/** Sitios externos que se abren, y páginas de cada uno: la enlazada y la raíz,
- *  que a veces son versiones distintas. */
+/** Sitios externos que se abren, y páginas de cada uno: la enlazada, la raíz y
+ *  la versión con el nombre de la empresa (/acme), si otro de sus sitios la
+ *  usa. Son versiones distintas, y pueden mandar la consulta a otro lado. */
 const MAX_DOMINIOS = 6;
-const MAX_PAGINAS_EXTERNAS = 2;
+const MAX_PAGINAS_EXTERNAS = 3;
+/** Terceros enlazados desde los sitios de proyecto cuya home se abre para ver
+ *  si el WhatsApp que muestra ese sitio es el de ellos. */
+const MAX_TERCEROS = 4;
 const MAX_SITEMAPS = 8;
 /** Etiquetas de Google cuyo archivo se abre para ver sus destinos. */
 const MAX_ETIQUETAS = 8;
@@ -87,6 +91,21 @@ export type DominioRecorrido = {
 
 export type EnlaceRoto = { url: string; desde: string; motivo: string };
 
+/** Quién recibe la consulta en una página de otro sitio de la empresa, según
+ *  de quién es el WhatsApp que muestra. */
+export type DestinoConsulta = {
+  url: string;
+  dominio: string;
+  /** Muestra un número que también está en el sitio principal. */
+  empresa: boolean;
+  /** El dominio de otra empresa que publica ese mismo número en su home. */
+  tercero: string | null;
+  /** Números que no están ni en el sitio principal ni en el de un tercero. */
+  sinIdentificar: number;
+  /** El sitio principal enlaza a esta página. */
+  enlazada: boolean;
+};
+
 export type Recorrido = {
   paginasLeidas: number;
   /** Quedaron páginas conocidas sin leer por el tope o por el tiempo. */
@@ -101,6 +120,8 @@ export type Recorrido = {
     titulosRepetidos: Array<{ titulo: string; veces: number }>;
   };
   medicion: Fragmentacion;
+  /** Solo páginas con WhatsApp de los otros sitios de la empresa. */
+  consultas: DestinoConsulta[];
 };
 
 /** Plataformas que cualquier sitio enlaza. No son sitios de la empresa. */
@@ -198,6 +219,7 @@ export async function crawlSite(inicio: string): Promise<Recorrido | null> {
       titulosRepetidos: repetidos(paginas.map((p) => p.titulo)),
     },
     medicion: evaluarFragmentacion(dominios),
+    consultas: await destinosDeConsulta(dominios, externos),
   };
 }
 
@@ -265,6 +287,8 @@ export function leerHtml(html: string, base: URL): PaginaLeida {
 
 type Externo = {
   host: string;
+  /** Las páginas de ese sitio a las que enlaza el principal. */
+  enlazadas: string[];
   desde: string[];
   /** Enlazado desde casi todas las páginas: suele ser el crédito del pie. */
   enTodoElSitio: boolean;
@@ -296,9 +320,17 @@ async function leerExternos(principal: PaginaLeida[], host: string): Promise<Ext
     c.host.endsWith(`.${host}`) ? 0 : c.enTodoElSitio ? 2 : 1;
   candidatos.sort((a, b) => peso(a) - peso(b));
 
+  // "proyecto.com/acme" es la versión de la empresa; "proyecto.com" puede ser
+  // la de quien lo vende. Se prueba en los demás solo si alguno la usa.
+  const version = `/${host.split(".")[0]}`;
+  const usaVersion = candidatos.some((c) => c.urls.some((u) => new URL(u).pathname.replace(/\/+$/, "") === version));
+
   return Promise.all(
     candidatos.slice(0, MAX_DOMINIOS).map(async ({ host: h, urls, desde, enTodoElSitio }) => {
-      const objetivos = sinRepetir([urls[0], new URL("/", urls[0]).toString()], (u) => clave(new URL(u)));
+      const objetivos = sinRepetir(
+        [urls[0], new URL("/", urls[0]).toString(), ...(usaVersion ? [new URL(version, urls[0]).toString()] : [])],
+        (u) => clave(new URL(u)),
+      );
       const respuestas = await Promise.all(
         objetivos.slice(0, MAX_PAGINAS_EXTERNAS).map((url) => fetchSite(url, { soloPublico: true })),
       );
@@ -310,6 +342,7 @@ async function leerExternos(principal: PaginaLeida[], host: string): Promise<Ext
       });
       return {
         host: h,
+        enlazadas: urls.map((u) => clave(new URL(u))),
         desde,
         enTodoElSitio,
         leidas: sinRepetir(leidas, (l) => clave(new URL(l.pagina.url))),
@@ -383,6 +416,46 @@ async function armarDominios(
       };
     }),
   ];
+}
+
+/** De quién es el WhatsApp de cada página. Que sea de otra empresa solo se dice
+ *  con prueba: el mismo número publicado en la home de esa empresa. */
+async function destinosDeConsulta(dominios: DominioRecorrido[], externos: Externo[]): Promise<DestinoConsulta[]> {
+  const propios = new Set(dominios.filter((d) => d.relacion !== "solo_enlazado").map((d) => d.dominio));
+  const deLaEmpresa = new Set(dominios[0].whatsapp.map(numeroCanonico));
+  const sitios = externos.filter((e) => dominios.some((d) => d.dominio === e.host && d.relacion === "mismo_sistema"));
+  const ajenos = (l: PaginaLeida) => l.pagina.whatsapp.map(numeroCanonico).filter((n) => !deLaEmpresa.has(n));
+
+  // Los más enlazados primero: quien vende los proyectos está en varios.
+  const menciones = new Map<string, number>();
+  for (const sitio of sitios) {
+    const hosts = sitio.leidas.filter((l) => ajenos(l).length > 0).flatMap((l) => l.externos.map((u) => sinWww(new URL(u).hostname)));
+    for (const h of new Set(hosts)) if (!propios.has(h)) menciones.set(h, (menciones.get(h) ?? 0) + 1);
+  }
+  const candidatos = [...menciones].sort((a, b) => b[1] - a[1]).slice(0, MAX_TERCEROS);
+  const numeros = await Promise.all(
+    candidatos.map(async ([h]) => {
+      const res = await fetchSite(`https://${h}/`, { soloPublico: true });
+      return [h, res.ok && res.html ? detectContacto(res.html).whatsappNumeros.map(numeroCanonico) : []] as const;
+    }),
+  );
+
+  return sitios.flatMap((sitio) =>
+    sitio.leidas
+      .filter((l) => l.pagina.whatsapp.length > 0)
+      .map((l): DestinoConsulta => {
+        const otros = [...new Set(ajenos(l))];
+        const tercero = numeros.find(([, suyos]) => suyos.some((n) => otros.includes(n)));
+        return {
+          url: l.pagina.url,
+          dominio: sitio.host,
+          empresa: l.pagina.whatsapp.some((n) => deLaEmpresa.has(numeroCanonico(n))),
+          tercero: tercero?.[0] ?? null,
+          sinIdentificar: otros.filter((n) => !tercero?.[1].includes(n)).length,
+          enlazada: sitio.enlazadas.includes(clave(new URL(l.pagina.url))),
+        };
+      }),
+  );
 }
 
 const SIN_CUENTAS = {

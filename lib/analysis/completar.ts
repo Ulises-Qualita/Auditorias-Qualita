@@ -184,6 +184,7 @@ const CAMPOS_POR_TIPO: Record<string, string> = {
   number: "Número",
   date: "Fecha",
   file: "Archivo",
+  select: "Lista de opciones",
 };
 
 function nombreDeCampo(campo: string): string {
@@ -200,7 +201,11 @@ function nombreDeCampo(campo: string): string {
   // Un id generado ("2c6a8c6", "item meta[1]") o un texto de ejemplo del propio
   // formulario ("Contanos un poco lo que tengas en mente…") no son el nombre
   // del campo: ahí manda el tipo.
-  const esId = /^[0-9a-f]{4,}$/i.test(limpio.replace(/\s+/g, "")) || !/[aeiouáéíóú]/i.test(limpio);
+  // Wix los arma como "collection_comp-lw7tvzb7": la última palabra es el id.
+  const esId =
+    /^[0-9a-f]{4,}$/i.test(limpio.replace(/\s+/g, "")) ||
+    !/[aeiouáéíóú]/i.test(limpio) ||
+    /\bcomp (?=[a-z0-9]*\d)[a-z0-9]{6,}$/.test(limpio);
   const esEjemplo = limpio.length > 24 || limpio.includes("...") || limpio.includes("…");
   if (!limpio || esId || esEjemplo) return porTipo;
 

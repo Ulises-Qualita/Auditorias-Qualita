@@ -77,6 +77,44 @@ describe("crawlSite", () => {
     expect(await crawlSite("https://acme.com")).toBeNull();
   });
 
+  it("dice quién recibe la consulta en cada versión de los otros sitios", async () => {
+    const PROPIO = "5491100000001";
+    const VENDEDOR = "5491100000002";
+    web.paginas = {
+      "https://acme.com": `<title>Acme</title>${wa(PROPIO)}${ga("G-ACME00001")}${link("https://torre.com/acme")}${link("https://lago.com/")}`,
+      "https://torre.com/acme": `${wa("541100000001")}${ga("G-ACME00001")}`,
+      "https://torre.com": `${wa(VENDEDOR)}${ga("G-ACME00001")}${link("https://vendedor.com/")}${link("https://estudio.com/")}`,
+      "https://lago.com": `${wa(VENDEDOR)}${wa("5491100000003")}${ga("G-ACME00001")}${link("https://vendedor.com/")}`,
+      "https://lago.com/acme": `${wa(PROPIO)}${ga("G-ACME00001")}`,
+      "https://vendedor.com": wa(VENDEDOR),
+      "https://estudio.com": wa("5491100000009"),
+    };
+    const r = (await crawlSite("https://acme.com"))!;
+    const ver = Object.fromEntries(r.consultas.map((c) => [c.url.replace(/^https:\/\/|\/$/g, ""), c]));
+    expect(ver["torre.com/acme"]).toMatchObject({ empresa: true, tercero: null, enlazada: true });
+    expect(ver["torre.com"]).toMatchObject({ empresa: false, tercero: "vendedor.com", enlazada: false });
+    expect(ver["lago.com"]).toMatchObject({ tercero: "vendedor.com", sinIdentificar: 1, enlazada: true });
+    expect(ver["lago.com/acme"]).toMatchObject({ empresa: true, tercero: null });
+
+    // Al informe va de quién es, nunca el número.
+    const filas = extraerHechos({ facts: { recorrido: r } })!.consultas!;
+    expect(filas).toHaveLength(4);
+    expect(JSON.stringify(filas)).not.toMatch(/54\d{6}/);
+  });
+
+  it("sin prueba de que el número sea de otro, no lo dice ni dibuja la lámina", async () => {
+    web.paginas = {
+      "https://acme.com": `${wa("5491100000001")}${ga("G-ACME00001")}${link("https://torre.com/")}`,
+      "https://torre.com": `${wa("5491100000002")}${ga("G-ACME00001")}${link("https://estudio.com/")}`,
+      "https://estudio.com": "<title>Estudio</title>",
+    };
+    const r = (await crawlSite("https://acme.com"))!;
+    expect(r.consultas).toMatchObject([{ tercero: null, sinIdentificar: 1 }]);
+    expect(extraerHechos({ facts: { recorrido: r } })!.consultas).toBeNull();
+    // Nadie usa la versión /acme: no se prueba a ciegas.
+    expect(web.pedidas).not.toContain("https://torre.com/acme");
+  });
+
   it("varios sitios sin cuenta común → medición repartida", async () => {
     web.paginas = {
       "https://acme.com": `${ga("G-AAAAAAAA11")}${pixel("111111111")}${wa("5492914000000")}${link("https://uno.com")}`,

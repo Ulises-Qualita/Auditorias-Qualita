@@ -215,6 +215,19 @@ export const facts = z.looseObject({
         pixelesDistintos: z.number(),
         whatsappDistintos: z.number(),
       }),
+      // Desde collect-1.7.0.
+      consultas: z
+        .array(
+          z.looseObject({
+            url: z.string(),
+            dominio: z.string(),
+            empresa: z.boolean(),
+            tercero: z.string().nullable(),
+            sinIdentificar: z.number(),
+            enlazada: z.boolean(),
+          }),
+        )
+        .nullish(),
     })
     .nullish(),
 

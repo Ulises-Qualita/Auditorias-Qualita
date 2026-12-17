@@ -29,7 +29,7 @@ import { pageSpeed, sinMedicion, type PageSpeedFacts } from "./collectors/pageSp
  *  1.6.0: recorrido del sitio más allá de la home (`recorrido`): páginas
  *  internas, sitios vinculados y las cuentas de medición de cada uno. Suma los
  *  ids de píxel y los números de WhatsApp. */
-export const COLLECT_VERSION = "collect-1.6.0";
+export const COLLECT_VERSION = "collect-1.7.0";
 
 /** Lo mínimo que necesita el recolector. Coincide con `companies`. */
 export type CompanyInput = {

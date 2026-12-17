@@ -7,7 +7,7 @@ import { detectTech } from "./collectors/detectTech";
 import { detectTracking, sumarGtm } from "./collectors/detectTracking";
 import { fetchSite } from "./collectors/fetchSite";
 import { inspectGtm } from "./collectors/inspectGtm";
-import { consultarMercado, type DatosMercado } from "./collectors/mercado";
+import { consultarMercado, quienAnuncia, type DatosMercado, type QuienAnuncia } from "./collectors/mercado";
 import { parseSeo } from "./collectors/parseSeo";
 
 /** La herramienta `leer_pagina`: el modelo pide una URL y el CÓDIGO la lee.
@@ -27,7 +27,7 @@ import { parseSeo } from "./collectors/parseSeo";
  *  Los mismos límites que la home: HTML inicial, sin ejecutar JavaScript. Lo
  *  que no se detecta no es ausencia. */
 
-export const LECTURAS_VERSION = "lecturas-1.1.0";
+export const LECTURAS_VERSION = "lecturas-1.2.0";
 
 /** Tope de lecturas por auditoría: hasta 3 homes de competidores y el resto
  *  para páginas internas del cliente (presupuesto, contacto, nosotros). Cada
@@ -62,6 +62,27 @@ export const herramientaLectura: Anthropic.Messages.Tool = {
       },
     },
     required: ["url", "para"],
+  },
+};
+
+/** Cuántas búsquedas del comprador se miran para ver quién paga anuncios. Cada
+ *  una gasta una búsqueda de SerpApi. */
+export const MAX_ANUNCIANTES = 3;
+
+export const NOMBRE_HERRAMIENTA_ANUNCIANTES = "ver_anunciantes";
+
+/** La competencia que pesa es la que paga por el mismo comprador, y eso la
+ *  búsqueda web no lo ve: muestra resultados, no anuncios. */
+export const herramientaAnunciantes: Anthropic.Messages.Tool = {
+  name: NOMBRE_HERRAMIENTA_ANUNCIANTES,
+  description:
+    "Devuelve quién paga anuncios en Google Argentina al hacer una búsqueda. Usala con las palabras del comprador " +
+    "(categoría + zona), nunca con el nombre de la empresa, ANTES de elegir los competidores. Cambian según la hora y " +
+    `quién busca: no ver a alguien no prueba que no anuncie. Tope: ${MAX_ANUNCIANTES} búsquedas.`,
+  input_schema: {
+    type: "object",
+    properties: { busqueda: { type: "string", description: "La búsqueda, como la escribiría el comprador." } },
+    required: ["busqueda"],
   },
 };
 
@@ -224,6 +245,8 @@ export type RegistroLecturas = {
   /** Dominios con los anuncios y la ficha ya pedidos: cada consulta gasta
    *  cupo, y de un competidor se leen varias páginas. */
   conMercado: string[];
+  /** Las de ver_anunciantes. `previas` son las de otros steps de la corrida. */
+  anunciantes: { previas: number; hechas: QuienAnuncia[]; enCurso: number };
 };
 
 /** De cuántos competidores se consultan anuncios y ficha. */
@@ -241,7 +264,29 @@ export const dominiosConMercado = (lecturas: LecturaPagina[]) =>
   lecturas.flatMap((l) => (l.mercado ? [l.mercado.dominio] : []));
 
 export function registroInicial(): RegistroLecturas {
-  return { reservadas: 0, lecturas: [], conMercado: [] };
+  return { reservadas: 0, lecturas: [], conMercado: [], anunciantes: { previas: 0, hechas: [], enCurso: 0 } };
+}
+
+async function verAnunciantes(
+  pedido: Anthropic.ToolUseBlock,
+  { anunciantes }: RegistroLecturas,
+  dominioCliente: string | null,
+): Promise<Anthropic.ToolResultBlockParam> {
+  const error = (content: string) => ({ type: "tool_result" as const, tool_use_id: pedido.id, is_error: true, content });
+  const { busqueda } = (pedido.input ?? {}) as { busqueda?: unknown };
+  if (typeof busqueda !== "string" || !busqueda.trim()) return error("Falta la búsqueda");
+  if (anunciantes.previas + anunciantes.enCurso >= MAX_ANUNCIANTES) {
+    return error(`Se agotaron las ${MAX_ANUNCIANTES} consultas de anunciantes. Seguí con lo que ya tenés.`);
+  }
+  anunciantes.enCurso += 1;
+  const resultado = await quienAnuncia(busqueda.trim().slice(0, 120), dominioCliente ? [dominioCliente] : []);
+  anunciantes.hechas.push(resultado);
+  const { termino, estado, anunciantes: lista } = resultado;
+  return {
+    type: "tool_result",
+    tool_use_id: pedido.id,
+    content: JSON.stringify({ busqueda: termino, estado, anunciantes: lista.map(({ nombre, dominio, propio }) => ({ nombre, dominio, propio })) }),
+  };
 }
 
 export async function ejecutarLecturas(
@@ -256,6 +301,7 @@ export async function ejecutarLecturas(
 
   return Promise.all(
     pedidos.map(async (pedido): Promise<Anthropic.ToolResultBlockParam> => {
+      if (pedido.name === NOMBRE_HERRAMIENTA_ANUNCIANTES) return verAnunciantes(pedido, registro, dominioCliente);
       if (pedido.name !== NOMBRE_HERRAMIENTA_LECTURA) {
         return { type: "tool_result", tool_use_id: pedido.id, is_error: true, content: "Herramienta desconocida" };
       }

@@ -207,22 +207,10 @@ type Anuncio = { title?: string; description?: string; link?: string; displayed_
 async function anunciosMarca(marcas: string[], propios: string[]): Promise<AnunciosMarca> {
   let motivo: Motivo = null;
   const busquedas = await Promise.all(
-    marcas.slice(0, MAX_TERMINOS).map(async (termino): Promise<AnunciosMarca["busquedas"][number]> => {
-      try {
-        // google_ads y no google: es el que SerpApi ofrece para traer avisos.
-        // No documenta gl ni google_domain: el país sale de location.
-        const r = await serpapi<{ ads?: Anuncio[] }>({
-          engine: "google_ads",
-          q: termino,
-          location: "Buenos Aires,Argentina",
-          hl: "es",
-        });
-        const anunciantes = leerAnunciantes(r.ads ?? [], termino, propios);
-        return { termino, estado: anunciantes.length > 0 ? "visto" : "sin_resultados", anunciantes };
-      } catch (error) {
-        motivo = fallo(error).motivo;
-        return { termino, estado: "no_consultado", anunciantes: [] };
-      }
+    marcas.slice(0, MAX_TERMINOS).map(async (termino) => {
+      const { motivo: falla, ...busqueda } = await quienAnuncia(termino, propios);
+      motivo = falla ?? motivo;
+      return busqueda;
     }),
   );
   const alguna = (estado: Estado) => busquedas.some((b) => b.estado === estado);
@@ -232,6 +220,26 @@ async function anunciosMarca(marcas: string[], propios: string[]): Promise<Anunc
     fuente: `https://www.google.com.ar/search?q=${encodeURIComponent(marcas[0])}`,
     busquedas,
   };
+}
+
+export type QuienAnuncia = AnunciosMarca["busquedas"][number] & { motivo: Motivo };
+
+/** Quién paga anuncios en Google al buscar algo. Gasta una búsqueda. */
+export async function quienAnuncia(termino: string, propios: string[]): Promise<QuienAnuncia> {
+  try {
+    // google_ads y no google: es el que SerpApi ofrece para traer avisos.
+    // No documenta gl ni google_domain: el país sale de location.
+    const r = await serpapi<{ ads?: Anuncio[] }>({
+      engine: "google_ads",
+      q: termino,
+      location: "Buenos Aires,Argentina",
+      hl: "es",
+    });
+    const anunciantes = leerAnunciantes(r.ads ?? [], termino, propios);
+    return { termino, estado: anunciantes.length > 0 ? "visto" : "sin_resultados", anunciantes, motivo: null };
+  } catch (error) {
+    return { termino, estado: "no_consultado", anunciantes: [], motivo: fallo(error).motivo };
+  }
 }
 
 /** Uno por dominio, en el orden en que los puso Google. */

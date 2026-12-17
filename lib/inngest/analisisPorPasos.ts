@@ -37,6 +37,7 @@ import {
   usoInicial,
   type UsoAnalisis,
 } from "@/lib/analysis/costo";
+import type { QuienAnuncia } from "@/lib/analysis/collectors/mercado";
 import { dominiosConMercado, ejecutarLecturas, type LecturaPagina } from "@/lib/analysis/lecturas";
 import { pedidoDeRevision } from "@/lib/analysis/revision";
 import {
@@ -114,6 +115,7 @@ export async function analizarPorPasos(
   const mensajes: Anthropic.MessageParam[] = [{ role: "user", content: conversacion.primerMensaje }];
   const respuestas: Anthropic.Message[] = [];
   const lecturas: LecturaPagina[] = [];
+  const anunciantes: QuienAnuncia[] = [];
   let pausas = 0;
   let vueltasLectura = 0;
   let correcciones = 0;
@@ -143,6 +145,7 @@ export async function analizarPorPasos(
     uso: uso(),
     investigacion: investigacion(output),
     lecturas,
+    anunciantes,
   });
 
   // El tope es por diagnóstico: lo que ya pagaron corridas anteriores (un
@@ -221,11 +224,13 @@ export async function analizarPorPasos(
       // El cupo de lecturas se reconstruye de las salidas anteriores, así el
       // tope vale para toda la corrida aunque cada vuelta sea otro step.
       const hechas = lecturas.length;
+      const previas = anunciantes.length;
       const salida = await step.run(`lecturas-${n}`, async () => {
         const registro = {
           reservadas: hechas,
           lecturas: [] as LecturaPagina[],
           conMercado: dominiosConMercado(lecturas),
+          anunciantes: { previas, hechas: [] as QuienAnuncia[], enCurso: 0 },
         };
         const resultados = await ejecutarLecturas(
           respuesta,
@@ -233,9 +238,10 @@ export async function analizarPorPasos(
           prep.facts.domain,
           prep.company.province,
         );
-        return { resultados, nuevas: registro.lecturas };
+        return { resultados, nuevas: registro.lecturas, anunciantes: registro.anunciantes.hechas };
       });
       lecturas.push(...(salida.nuevas as LecturaPagina[]));
+      anunciantes.push(...(salida.anunciantes as QuienAnuncia[]));
       const resultados = salida.resultados as Anthropic.ToolResultBlockParam[];
       // Al seguir, SOLO los tool_result: un texto al lado cierra el turno.
       mensajes.push(
