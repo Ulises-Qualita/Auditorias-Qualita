@@ -31,6 +31,31 @@ beforeEach(() => {
   vi.stubEnv("APIFY_TOKEN", "secreto");
 });
 
+describe("consumoDeProveedores", () => {
+  const consumo = async (serpapi: Response | Error, apify: Response | Error) => {
+    await avisos(serpapi, apify);
+    return (await import("@/lib/consola/proveedores")).consumoDeProveedores();
+  };
+
+  it("trae lo usado, lo que queda y cuándo se renueva, sin datos de la cuenta", async () => {
+    const cuenta = { api_key: "secreta", account_email: "x@y.com", searches_per_month: 250 };
+    const { lecturas } = await consumo(
+      Response.json({ ...cuenta, total_searches_left: 224, this_month_usage: 26, plan_renewal_date: "2027-01-17" }),
+      apify(0.5),
+    );
+    expect(lecturas.SerpApi).toEqual({ unidad: "busquedas", usado: 26, queda: 224, total: 250, renueva: "17/1" });
+    expect(lecturas.Apify).toEqual({ unidad: "usd", usado: 0.5, queda: 4.5, total: 5, renueva: "15/1" });
+    expect(JSON.stringify(lecturas)).not.toMatch(/secret|x@y/);
+  });
+
+  it("distingue sin clave, clave rechazada y sin respuesta", async () => {
+    vi.stubEnv("SERPAPI_API_KEY", "");
+    expect((await consumo(serpapi(1), new Response("", { status: 401 }))).lecturas).toEqual({ SerpApi: "sin_clave", Apify: "clave" });
+    vi.stubEnv("SERPAPI_API_KEY", "secreta");
+    expect((await consumo(new Error("red"), apify(1))).lecturas.SerpApi).toBeNull();
+  });
+});
+
 describe("avisosDeProveedores", () => {
   it("con cupo no avisa nada", async () => {
     expect(await avisos(serpapi(200), apify(1))).toEqual([]);

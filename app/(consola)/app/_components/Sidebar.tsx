@@ -39,6 +39,7 @@ export function Sidebar({
   ];
 
   const cuenta: Item[] = [
+    { href: "/app/consumo", label: "Consumo de APIs", icono: <IconoConsumo /> },
     { href: "/app/configuracion", label: "Configuración", icono: <IconoConfig /> },
     { href: "/app/mails", label: "Prueba de mails", icono: <IconoMail /> },
   ];
@@ -158,6 +159,16 @@ function IconoCompetencia() {
       <circle cx="12" cy="12" r="9" />
       <circle cx="12" cy="12" r="5" />
       <circle cx="12" cy="12" r="1" />
+    </svg>
+  );
+}
+
+function IconoConsumo() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+      <path d="M4 18a9 9 0 1116 0" strokeLinecap="round" />
+      <path d="M12 14l4-4.5" strokeLinecap="round" />
+      <circle cx="12" cy="14" r="1.2" />
     </svg>
   );
 }

@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import { exigirEquipo } from "@/lib/consola/sesion";
 import { configuracionFaltante } from "@/lib/email/informeListo";
+import { dominioDeEnvio } from "@/lib/email/registros";
 import { CabeceraPagina, Panel } from "../_components/ui";
+import { BotonRevisar } from "./BotonRevisar";
 import { FormPrueba } from "./FormPrueba";
+import { RegistrosDominio } from "./RegistrosDominio";
 
 export const metadata: Metadata = {
   title: "Prueba de mails — Consola Qualita",
@@ -19,6 +23,7 @@ const VARIABLES = [
 export default async function MailsPage() {
   const { email } = await exigirEquipo();
   const faltan = configuracionFaltante();
+  const dominio = dominioDeEnvio();
 
   return (
     <>
@@ -27,12 +32,32 @@ export default async function MailsPage() {
         desc="Mandá el mail de “tu diagnóstico está listo” con una auditoría ficticia, para ver cómo llega."
       />
 
-      <div className="grid max-w-3xl gap-5">
+      <div className="grid max-w-3xl grid-cols-1 gap-5">
         <Panel
           titulo="Enviar un mail de prueba"
           desc="Es el mismo mail que recibe un cliente, con el asunto marcado como [Prueba]. El link abre el informe de una empresa inventada (Metalúrgica Ejemplo): no crea leads ni llama a Claude."
         >
           <FormPrueba sugerido={email} deshabilitado={faltan.length > 0} />
+        </Panel>
+
+        <Panel
+          titulo="Registros del dominio"
+          desc="Lo que está publicado en el DNS del dominio que manda los mails. Sin estos registros, pueden ir a spam."
+          extra={dominio ? <BotonRevisar /> : null}
+        >
+          {dominio ? (
+            <>
+              <Suspense fallback={<p className="text-[0.85rem] text-tinta">Consultando el DNS…</p>}>
+                <RegistrosDominio dominio={dominio} />
+              </Suspense>
+              <p className="mt-4 text-[0.8rem] text-tinta">
+                Un cambio en el DNS puede tardar en verse. Acá se comprueba que cada registro exista: que el
+                valor sea el de tu cuenta lo confirma Resend, en Domains, con el estado Verified.
+              </p>
+            </>
+          ) : (
+            <p className="text-[0.85rem] text-tinta">Cargá EMAIL_FROM para saber qué dominio revisar.</p>
+          )}
         </Panel>
 
         <Panel titulo="Configuración del envío" desc="Las variables de entorno que usa el mail. No se muestran sus valores.">
