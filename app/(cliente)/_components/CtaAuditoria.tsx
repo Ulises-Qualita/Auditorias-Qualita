@@ -37,7 +37,7 @@ export function CtaAuditoria({ className, children }: { className: string; child
           // Click en el backdrop (fuera de la tarjeta) cierra.
           if (e.target === e.currentTarget) dialogo.current?.close();
         }}
-        className="m-auto w-[min(92vw,440px)] rounded-card border border-linea bg-card p-0 text-left text-tinta shadow-qualita backdrop:bg-navy/50"
+        className="m-auto w-[min(92vw,440px)] rounded-card border border-linea bg-card p-0 text-left text-tinta shadow-qualita backdrop:bg-navy/75 backdrop:backdrop-blur-sm"
       >
         <div className="p-6">
           <h2
