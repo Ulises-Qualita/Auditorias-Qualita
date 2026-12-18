@@ -1,3 +1,4 @@
+import { leerPerfil, type Perfil } from "@/lib/diagnostico/perfil";
 import "server-only";
 
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -261,6 +262,42 @@ export async function listarInternos(): Promise<InternoFila[]> {
 
   const filas = (data ?? []) as unknown as (FilaCruda & { creado_por: string | null })[];
   return filas.map(({ companies, ...resto }) => ({ ...resto, empresa: unoDe(companies) }));
+}
+
+export type DatosFormulario = {
+  perfil: Partial<Perfil> | null;
+  contact_whatsapp: string | null;
+  contact_rol: string | null;
+};
+
+/** Lo que cargó la empresa en el formulario. Va aparte y tolera el error: sin
+ *  docs/migracion-formulario.sql, el detalle se tiene que poder abrir igual. */
+export async function datosDelFormulario(diagnosticId: string): Promise<DatosFormulario | null> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from("diagnostics")
+    .select("companies(perfil, contact_whatsapp, contact_rol)")
+    .eq("id", diagnosticId)
+    .maybeSingle();
+  if (error) {
+    console.warn(`[consola] sin datos del formulario (¿falta docs/migracion-formulario.sql?): ${error.message}`);
+    return null;
+  }
+  const empresa = unoDe((data as unknown as { companies: DatosFormulario | DatosFormulario[] | null } | null)?.companies ?? null);
+  return empresa ? { ...empresa, perfil: leerPerfil(empresa.perfil) } : null;
+}
+
+export type PagoDetalle = { monto: number; estado: string; pagado_en: string | null; mp_payment_id: string | null };
+
+/** El pago que habilitó el diagnóstico. Tolera que falte docs/migracion-pagos.sql. */
+export async function pagoDelDiagnostico(diagnosticId: string): Promise<PagoDetalle | null> {
+  const supabase = await createServerSupabase();
+  const { data } = await supabase
+    .from("pagos")
+    .select("monto, estado, pagado_en, mp_payment_id")
+    .eq("diagnostic_id", diagnosticId)
+    .maybeSingle();
+  return data as PagoDetalle | null;
 }
 
 export type DiagnosticoDetalle = DiagnosticoFila & {

@@ -14,7 +14,7 @@ type Props = {
 };
 
 export function PantallaSinInforme({
-  titulo = "No pudimos completar tu diagnóstico",
+  titulo = "Tu informe va a demorar un poco más",
   children,
   conCta = true,
 }: Props) {
@@ -28,8 +28,8 @@ export function PantallaSinInforme({
         <p className="mt-3 text-tinta">
           {children ?? (
             <>
-              Algo se cortó mientras analizábamos tu presencia digital. Escribinos por WhatsApp y lo
-              resolvemos con vos: no hace falta que cargues el formulario de nuevo.
+              Algo se cortó mientras analizábamos tu presencia digital y ya estamos en eso. No hace
+              falta que pagues ni que cargues los datos de nuevo: te mandamos el informe por mail.
             </>
           )}
         </p>

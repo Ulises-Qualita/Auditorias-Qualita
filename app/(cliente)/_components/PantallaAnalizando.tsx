@@ -20,6 +20,7 @@ export function PantallaAnalizando({
   status = "analyzing",
   transcurridoMs = null,
   listo = false,
+  reintento = false,
   pie,
 }: {
   status?: EstadoAnalisis;
@@ -27,6 +28,8 @@ export function PantallaAnalizando({
   transcurridoMs?: number | null;
   /** El análisis terminó: completa todo antes de redirigir. */
   listo?: boolean;
+  /** Falló y espera el reintento automático: tarda minutos, no segundos. */
+  reintento?: boolean;
   pie?: React.ReactNode;
 }) {
   const segundos = useSegundosAnalizando(status, transcurridoMs, listo);
@@ -58,7 +61,9 @@ export function PantallaAnalizando({
           <p className="mt-2.5 max-w-[44ch] text-white/65">
             {listo
               ? "Te llevamos al informe en un segundo."
-              : enFila
+              : enFila && reintento
+                ? "Algo se cortó y lo volvemos a intentar en unos minutos. No tenés que hacer nada: podés cerrar la pestaña y te avisamos por mail cuando esté listo."
+                : enFila
                 ? "Tu análisis está en la fila y arranca en unos segundos. Podés cerrar la pestaña: te avisamos por mail cuando esté listo."
                 : "Esto tarda entre 10 y 15 minutos: buscamos cómo te encuentran en Google y qué hace tu competencia. Podés cerrar la pestaña: te avisamos por mail cuando esté listo."}
           </p>
@@ -73,7 +78,7 @@ export function PantallaAnalizando({
               <span className="text-[1.1rem] text-white/50">%</span>
             </span>
             <span className="pb-1 text-[0.82rem] text-white/45 tabular-nums">
-              {enFila ? "En la fila" : formatearTiempo(segundos)}
+              {enFila ? (reintento ? "Reintentando" : "En la fila") : formatearTiempo(segundos)}
             </span>
           </div>
 

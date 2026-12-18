@@ -82,6 +82,17 @@ export function ubicacionDeBusqueda(province: string | null): Anthropic.Messages
     .map((parte) => parte.trim())
     .filter(Boolean);
 
+  // "Provincia de Buenos Aires" es una región, no la ciudad de Buenos Aires.
+  const soloRegion = partes.length === 1 ? partes[0].match(/^provincia de (.+)$/i)?.[1] : undefined;
+  if (soloRegion) {
+    return {
+      type: "approximate",
+      country: "AR",
+      region: soloRegion,
+      timezone: "America/Argentina/Buenos_Aires",
+    };
+  }
+
   return {
     type: "approximate",
     country: "AR",

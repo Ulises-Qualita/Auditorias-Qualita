@@ -7,7 +7,10 @@ import {
   armarPayload,
   esEmailValido,
   esUrlValida,
-  primerPasoConError,
+  errorDeSitio,
+  esRedValida,
+  esWhatsappValido,
+  primerError,
   sanitizarCompetidores,
   validarFormulario,
   validarPaso,
@@ -17,25 +20,37 @@ import {
 const vacio: CamposFormulario = {
   name: "",
   website: "",
-  industry: "",
-  localidad: "",
-  client_type: "",
+  red: "",
+  vende: "",
+  zona: "",
+  provincia: "",
+  facturacion: "",
+  equipo: "",
+  cierre: "",
+  inversion: "",
+  rol: "",
   contact_name: "",
   contact_email: "",
+  whatsapp: "",
 };
 const lleno: CamposFormulario = {
+  ...vacio,
   name: "Acme",
   website: "acme.com",
-  industry: "Industria",
-  localidad: "Bahía Blanca, Buenos Aires",
-  client_type: "ambos",
+  vende: "Servicio",
+  zona: "CABA",
+  facturacion: "Prefiero no decirlo",
+  equipo: "3 a 5",
+  cierre: "Meses",
+  inversion: "Nada",
+  rol: "Marketing",
   contact_name: "Uli",
   contact_email: "uli@acme.com",
 };
 
 describe("formulario del cliente", () => {
-  it("vacío: un error por campo", () => {
-    expect(Object.keys(validarFormulario(vacio))).toHaveLength(7);
+  it("vacío: un error por campo obligatorio", () => {
+    expect(Object.keys(validarFormulario(vacio))).toHaveLength(11);
   });
 
   it("lleno: sin errores", () => {
@@ -61,17 +76,36 @@ describe("formulario del cliente", () => {
     const campos = { ...lleno, contact_email: "mal", website: "" };
     expect(Object.keys(validarPaso(1, campos))).toEqual(["website"]);
     expect(Object.keys(validarPaso(2, campos))).toEqual(["contact_email"]);
-    expect(primerPasoConError(validarFormulario(campos))).toBe(1);
-    expect(primerPasoConError({})).toBeNull();
+    expect(primerError(validarFormulario(campos))).toEqual({ paso: 1, campo: "website" });
+    expect(primerError({})).toBeNull();
   });
 
   it("el payload sale con el esquema del endpoint", () => {
     const p = armarPayload({ ...lleno, contact_email: " ULI@Acme.com " }, ["", "b.com", "B.com"]);
     expect(p.website).toBe("https://acme.com");
     expect(p.contact_email).toBe("uli@acme.com");
-    expect(p.province).toBe(lleno.localidad);
+    expect(p).not.toHaveProperty("provincia");
+    expect(armarPayload({ ...lleno, red: "acme" }).red).toBe("@acme");
     expect(p.competidores).toEqual(["https://b.com"]);
     expect(armarPayload(lleno)).not.toHaveProperty("competidores");
+  });
+
+  it("la provincia se pide solo si venden en otra provincia", () => {
+    const otra = { ...lleno, zona: "Otra provincia" };
+    expect(validarFormulario(otra).provincia).toBe("Elegí la provincia");
+    expect(validarFormulario({ ...otra, provincia: "Córdoba" })).toEqual({});
+  });
+
+  it.each(["instagram.com/acme", "https://www.facebook.com/acme", "linktr.ee/acme", "http://10.0.0.1", "https://a:b@acme.com"])(
+    "no sirve como sitio: %s",
+    (sitio) => expect(errorDeSitio(sitio)).not.toBeNull(),
+  );
+
+  it("la red y el WhatsApp aceptan lo que la gente escribe", () => {
+    for (const red of ["", "@acme", "acme.sa", "instagram.com/acme", "https://x.com/acme"]) expect(esRedValida(red)).toBe(true);
+    for (const red of ["hola que tal", "@", "javascript:alert(1)"]) expect(esRedValida(red)).toBe(false);
+    for (const wa of ["", "+54 9 291 412-3456", "(011) 4123-4567"]) expect(esWhatsappValido(wa)).toBe(true);
+    for (const wa of ["123", "llamame", "1".repeat(16)]) expect(esWhatsappValido(wa)).toBe(false);
   });
 
   it("sanitizarCompetidores tolera basura y recorta a 3", () => {

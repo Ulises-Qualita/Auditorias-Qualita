@@ -24,13 +24,21 @@ const INTERVALO_MS = 5000;
 const MAX_INTENTOS = 360;
 
 /** Pausa con todo en verde antes de ir al informe, para que el cierre se vea. */
-const PAUSA_LISTO_MS = 900;
+export const PAUSA_LISTO_MS = 900;
 
 /** 404 seguidos antes de dar el diagnóstico por inexistente. Más de uno: el
  *  primer status puede llegar antes de que la fila sea visible. */
 const MAX_NO_ENCONTRADO = 3;
 
 type Estado = "esperando" | "listo" | "fallido" | "demorado" | "inexistente";
+
+export type Espera = {
+  estado: Estado;
+  status: EstadoAnalisis;
+  transcurridoMs: number | null;
+  /** Falló y está esperando el reintento automático. */
+  reintento?: boolean;
+};
 
 export function PollingAnalizando({
   id,
@@ -43,6 +51,7 @@ export function PollingAnalizando({
   const [estado, setEstado] = useState<Estado>("esperando");
   const [status, setStatus] = useState<EstadoAnalisis>("pending");
   const [transcurridoMs, setTranscurridoMs] = useState<number | null>(null);
+  const [reintento, setReintento] = useState(false);
 
   // El token que sirve es el que devuelve el status; el de la query es el
   // fallback por si el share_token no se pudo crear en el submit.
@@ -78,6 +87,7 @@ export function PollingAnalizando({
         status?: string;
         token?: string | null;
         transcurridoMs?: number | null;
+        reintento?: boolean;
       } | null = null;
       try {
         const respuesta = await fetch(`/api/diagnostics/${id}/status`, {
@@ -132,6 +142,7 @@ export function PollingAnalizando({
       if (cuerpo.status === "pending" || cuerpo.status === "analyzing") {
         setStatus(cuerpo.status);
         setTranscurridoMs(cuerpo.transcurridoMs ?? null);
+        setReintento(cuerpo.reintento === true);
       }
     }
 
@@ -164,6 +175,14 @@ export function PollingAnalizando({
     };
   }, [id, router]);
 
+  return <VistaEspera espera={{ estado, status, transcurridoMs, reintento }} />;
+}
+
+/** Lo que se ve en cada estado. Aparte del polling para que la vista de prueba
+ *  (/analizando/ejemplo) muestre exactamente lo mismo. */
+export function VistaEspera({ espera }: { espera: Espera }) {
+  const { estado, status, transcurridoMs, reintento } = espera;
+
   if (estado === "fallido") {
     return <PantallaSinInforme />;
   }
@@ -191,6 +210,7 @@ export function PollingAnalizando({
       status={status}
       transcurridoMs={transcurridoMs}
       listo={estado === "listo"}
+      reintento={reintento}
     />
   );
 }

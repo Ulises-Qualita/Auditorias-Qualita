@@ -6,7 +6,7 @@ import { Canales, ResumenCanales } from "@/app/(cliente)/d/[token]/Canales";
 import { gastoDeDiagnostico } from "@/lib/consola/costos";
 import { parseFallo, parseResultsInterno } from "@/lib/consola/facts";
 import { ESTADO_LEAD, fechaRelativa } from "@/lib/consola/leads";
-import { diagnosticoCompleto } from "@/lib/consola/queries";
+import { datosDelFormulario, diagnosticoCompleto, pagoDelDiagnostico } from "@/lib/consola/queries";
 import { motivoReintento } from "@/lib/consola/reintento";
 import { nivelDeScore } from "@/lib/diagnostico/results";
 import { AccionesLead } from "../diagnosticos/[id]/AccionesLead";
@@ -50,7 +50,23 @@ export async function DetalleDiagnostico({ id, vista }: { id: string; vista: Vis
   if (suVista !== vista) redirect(`${RUTA[suVista]}/${dg.id}` as Route);
   const interno = vista === "interno";
 
-  const gasto = await gastoDeDiagnostico(id);
+  const [gasto, declarado, pago] = await Promise.all([
+    gastoDeDiagnostico(id),
+    interno ? null : datosDelFormulario(id),
+    interno ? null : pagoDelDiagnostico(id),
+  ]);
+  const datos = declarado
+    ? [
+        ["Zona", declarado.perfil?.zona],
+        ["Facturación mensual", declarado.perfil?.facturacion],
+        ["Equipo comercial", declarado.perfil?.equipo],
+        ["Cierre de una venta", declarado.perfil?.cierre],
+        ["Inversión en marketing", declarado.perfil?.inversion],
+        ["Red principal", declarado.perfil?.red],
+        ["Pago", pago && `$${pago.monto.toLocaleString("es-AR")} · ${pago.estado}`],
+        ["Número en Mercado Pago", pago?.mp_payment_id],
+      ].filter((fila): fila is [string, string] => Boolean(fila[1]))
+    : [];
 
   const empresa = dg.empresa;
   const nombre = empresa?.name ?? "Empresa sin nombre";
@@ -139,7 +155,9 @@ export async function DetalleDiagnostico({ id, vista }: { id: string; vista: Vis
                   {interno ? "Generado por" : "Contacto"}
                 </p>
                 <p className="mt-1.5 text-[0.92rem] font-semibold text-navy">
-                  {interno ? (dg.creado_por ?? "—") : (empresa?.contact_name ?? "—")}
+                  {interno
+                    ? (dg.creado_por ?? "—")
+                    : (empresa?.contact_name ?? declarado?.contact_rol ?? "—")}
                 </p>
                 {!interno && empresa?.contact_email ? (
                   <a
@@ -149,6 +167,11 @@ export async function DetalleDiagnostico({ id, vista }: { id: string; vista: Vis
                     {empresa.contact_email}
                   </a>
                 ) : null}
+                {declarado?.contact_whatsapp ? (
+                  <p className="mt-1 text-[0.85rem] text-tinta">
+                    WhatsApp: {declarado.contact_whatsapp}
+                  </p>
+                ) : null}
               </div>
 
               <div className="flex gap-8">
@@ -156,6 +179,17 @@ export async function DetalleDiagnostico({ id, vista }: { id: string; vista: Vis
                 <Puntaje label="Infraestructura" score={dg.score_infra} />
               </div>
             </div>
+
+            {datos.length > 0 ? (
+              <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-linea2 pt-5 sm:grid-cols-3">
+                {datos.map(([etiqueta, valor]) => (
+                  <div key={etiqueta} className="min-w-0">
+                    <dt className="text-[0.76rem] text-tinta2">{etiqueta}</dt>
+                    <dd className="mt-0.5 text-[0.88rem] font-semibold break-words text-navy">{valor}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
 
             <p className="mt-5 border-t border-linea2 pt-3 text-[0.76rem] text-tinta2">
               Método {dg.method_version ?? "?"}

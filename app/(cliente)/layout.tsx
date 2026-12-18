@@ -19,7 +19,7 @@ export default function ClienteLayout({ children }: LayoutProps<"/">) {
             />
           </Link>
           <span className="hidden text-[0.8rem] font-medium text-tinta sm:block">
-            Autodiagnóstico digital
+            Auditoría digital
           </span>
         </div>
       </header>

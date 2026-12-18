@@ -4,6 +4,8 @@ import type { Recorrido } from "@/lib/analysis/collectors/crawlSite";
 import type { DatosMercado } from "@/lib/analysis/collectors/mercado";
 import type { PageSpeedFacts } from "@/lib/analysis/collectors/pageSpeed";
 import { enviarInformeListo, ErrorMailTransitorio } from "@/lib/email/informeListo";
+import { avisarEquipo } from "@/lib/email/pagos";
+import { reservarReintento } from "@/lib/pagos/pagos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { analizarPorPasos } from "./analisisPorPasos";
 import { diagnosticRequested, inngest } from "./client";
@@ -18,6 +20,75 @@ const CONCURRENCIA = 3;
  *  memorizado, reintentar uno no repite los anteriores: una caída de la base
  *  al guardar no vuelve a pagar las búsquedas. */
 const REINTENTOS = 3;
+
+/** Cuánto esperar antes de relanzar una auditoría paga que falló: lo que suele
+ *  fallar (un sitio caído, una API saturada) necesita un rato para volver. */
+const ESPERA_REINTENTO_MS = 10 * 60_000;
+
+/** De quién es el diagnóstico, para avisar. null si es interno o no existe. */
+async function datosDeAviso(diagnosticId: string) {
+  const { data, error } = await createAdminClient()
+    .from("diagnostics")
+    .select("status, origen, results, companies(name, contact_email)")
+    .eq("id", diagnosticId)
+    .maybeSingle();
+  if (error) throw new Error(`No se pudo leer el diagnóstico: ${error.message}`);
+  if (!data || data.origen === "consola") return null;
+  const empresa = Array.isArray(data.companies) ? data.companies[0] : data.companies;
+  return {
+    status: data.status as string,
+    motivo: String((data.results as { error?: unknown } | null)?.error ?? "sin detalle").slice(0, 400),
+    empresa: empresa?.name ?? "una empresa",
+    email: empresa?.contact_email ?? "sin email",
+  };
+}
+
+/** Una auditoría de un cliente falló. La primera vez se relanza sola; si
+ *  vuelve a fallar, se le avisa al equipo. Las internas no hacen nada: quien
+ *  las pidió está mirando la consola. */
+async function resolverFallo(
+  diagnosticId: string,
+  step: { run: (id: string, fn: () => Promise<unknown>) => Promise<unknown> },
+): Promise<void> {
+  const relanzada = await step.run("relanzar", async () => {
+    const datos = await datosDeAviso(diagnosticId);
+    // Si el informe está listo, lo que falló fue el mail: no se paga de nuevo.
+    if (datos?.status !== "failed" || !(await reservarReintento(diagnosticId))) return false;
+    const { error } = await createAdminClient()
+      .from("diagnostics")
+      .update({ status: "pending", updated_at: new Date().toISOString() })
+      .eq("id", diagnosticId)
+      .eq("status", "failed");
+    if (error) throw new Error(`No se pudo relanzar: ${error.message}`);
+    return true;
+  });
+
+  if (relanzada) {
+    await step.run("evento-relanzar", async () => {
+      await inngest.send(diagnosticRequested.create({ diagnosticId }, { ts: Date.now() + ESPERA_REINTENTO_MS }));
+      return true;
+    });
+    return;
+  }
+
+  await step.run("avisar-equipo", async () => {
+    const datos = await datosDeAviso(diagnosticId);
+    if (!datos) return null;
+    const listo = datos.status === "preliminary" || datos.status === "sent";
+    return avisarEquipo(
+      listo ? `El informe de ${datos.empresa} está listo, pero el mail no salió` : `Falló la auditoría de ${datos.empresa}`,
+      listo
+        ? [`Hay que mandarle el link a ${datos.email}.`]
+        : [
+            `Es una auditoría paga de ${datos.email}. Ya la reintentamos y volvió a fallar.`,
+            `Motivo: ${datos.motivo}`,
+            "Desde la consola la podés relanzar. Si no se puede resolver, la devolución se hace en Mercado Pago.",
+          ],
+      `fallo-${diagnosticId}-${new Date().toISOString().slice(0, 13)}`,
+      `/app/diagnosticos/${diagnosticId}`,
+    );
+  });
+}
 
 /** El análisis del diagnóstico, fuera del request y partido en steps (ver
  *  analisisPorPasos.ts): cada llamada a Claude es un `step.ai.infer`, que la
@@ -39,7 +110,7 @@ export const runAnalysisFn = inngest.createFunction(
     retries: REINTENTOS,
     concurrency: { limit: CONCURRENCIA },
     triggers: [diagnosticRequested],
-    onFailure: async ({ event, error }) => {
+    onFailure: async ({ event, error, step }) => {
       const diagnosticId = event.data.event.data.diagnosticId;
       // Solo si sigue en curso: un fallo permanente ya dejó su motivo, y no
       // hay que pisarlo con uno más genérico.
@@ -52,6 +123,8 @@ export const runAnalysisFn = inngest.createFunction(
         })
         .eq("id", diagnosticId)
         .in("status", ["pending", "analyzing"]);
+
+      await resolverFallo(diagnosticId, step);
     },
   },
   async ({ event, step }) => {
@@ -90,6 +163,20 @@ export const runAnalysisFn = inngest.createFunction(
         throw new NonRetriableError(`No se pudo enviar el mail: ${detalle}`);
       }
     });
+
+    // El análisis salió bien pero el cliente no se entera: lo tiene que ver alguien.
+    if (!mail.enviado) {
+      await step.run("aviso-mail", async () => {
+        const datos = await datosDeAviso(diagnosticId);
+        if (!datos) return null;
+        return avisarEquipo(
+          `El informe de ${datos.empresa} está listo, pero el mail no salió`,
+          [`Había que mandárselo a ${datos.email}. Motivo: ${mail.motivo}`],
+          `mail-${diagnosticId}`,
+          `/app/diagnosticos/${diagnosticId}`,
+        );
+      });
+    }
 
     return { diagnosticId, scores: resultado.scores, mail };
   },

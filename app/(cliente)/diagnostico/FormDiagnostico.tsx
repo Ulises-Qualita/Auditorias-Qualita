@@ -1,18 +1,28 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useRef, useState } from "react";
+import { Captcha, CLAVE_CAPTCHA } from "./Captcha";
 import Caret from "./Caret";
-import ComboLocalidad from "./ComboLocalidad";
-import { RUBROS, TIPOS_CLIENTE } from "@/lib/diagnostico/opciones";
+import {
+  CIERRE,
+  EQUIPO,
+  FACTURACION,
+  INVERSION,
+  OTRA_PROVINCIA,
+  PROVINCIAS,
+  ROLES,
+  VENDE,
+  ZONAS,
+} from "@/lib/diagnostico/perfil";
 import {
   armarPayload,
+  LARGOS,
   MAX_COMPETIDORES,
+  normalizarRed,
   normalizarSitioCompetidor,
   normalizarWebsite,
-  pasoCompleto,
-  primerPasoConError,
-  requeridosCompletos,
+  primerError,
   validarFormulario,
   validarPaso,
   type CamposFormulario,
@@ -20,55 +30,65 @@ import {
   type Paso,
 } from "@/lib/diagnostico/validacion";
 
-/** Todo vacío: ningún campo es opcional, así que un valor precargado sería
- *  una trampa (se envía sin que nadie lo haya elegido). */
+/** Todo vacío salvo el email, que viene del pago: un valor precargado sería una trampa (se envía sin que nadie lo
+ *  haya elegido). */
 const CAMPOS_INICIALES: CamposFormulario = {
   name: "",
   website: "",
-  industry: "",
-  localidad: "",
-  client_type: "",
+  red: "",
+  vende: "",
+  zona: "",
+  provincia: "",
+  facturacion: "",
+  equipo: "",
+  cierre: "",
+  inversion: "",
+  rol: "",
   contact_name: "",
   contact_email: "",
+  whatsapp: "",
 };
 
 /** Error global del envío. `duplicado` se muestra distinto: no es un fallo,
- *  es que ese email ya tiene su diagnóstico. */
+ *  es que ese pago ya tiene su auditoría. */
 type ErrorEnvio = { tipo: "duplicado" | "generico"; mensaje: string } | null;
 
 const TITULOS: Record<Paso, { titulo: string; bajada: string }> = {
   1: {
-    titulo: "Empecemos por tu empresa",
-    bajada:
-      "Con esto entendemos a qué te dedicás y a quién le vendés. Te lleva menos de dos minutos.",
+    titulo: "Tu empresa",
+    bajada: "Con esto sabemos qué mirar y contra quién compararte.",
   },
   2: {
-    titulo: "¿Cómo te contactamos?",
-    bajada: "Te avisamos por mail apenas esté listo tu diagnóstico.",
+    titulo: "Para que el informe sea más preciso",
+    bajada: "Con esto comparamos tu empresa con otras de tu tamaño.",
   },
 };
 
-export default function FormDiagnostico() {
+export default function FormDiagnostico({
+  codigo,
+  email,
+  prueba = false,
+}: {
+  codigo: string;
+  email: string;
+  /** Recorrido de prueba: valida igual, pero no manda nada. */
+  prueba?: boolean;
+}) {
   const router = useRouter();
   const [paso, setPaso] = useState<Paso>(1);
-  const [campos, setCampos] = useState<CamposFormulario>(CAMPOS_INICIALES);
+  const [campos, setCampos] = useState<CamposFormulario>({ ...CAMPOS_INICIALES, contact_email: email });
   const [errores, setErrores] = useState<ErroresFormulario>({});
   const [enviando, setEnviando] = useState(false);
   const [errorEnvio, setErrorEnvio] = useState<ErrorEnvio>(null);
-  // Sitios de competidores: opcional y fuera de `campos` porque no es
-  // obligatorio ni tiene error propio, así que no entra en la maquinaria de
-  // validación por paso. Arranca con un input; los otros dos se agregan a
-  // pedido.
-  const [competidores, setCompetidores] = useState<string[]>([""]);
+  // Competidores: opcional y sin error propio, por eso va fuera de `campos`.
+  const [competidores, setCompetidores] = useState<string[]>(() => Array(MAX_COMPETIDORES).fill(""));
   // Campo trampa: invisible para humanos, tentador para un bot que autocompleta
   // todo lo que parezca un input. Si viene con algo, el endpoint descarta.
   const [honeypot, setHoneypot] = useState("");
-
-  const puedeAvanzar = useMemo(() => pasoCompleto(1, campos), [campos]);
-  const puedeEnviar = useMemo(
-    () => requeridosCompletos(campos) && !enviando,
-    [campos, enviando],
-  );
+  const [captcha, setCaptcha] = useState("");
+  // Cada comprobante sirve para un solo envío: subir esto pide otro.
+  const [vueltaCaptcha, setVueltaCaptcha] = useState(0);
+  const formulario = useRef<HTMLFormElement>(null);
 
   function actualizar<K extends keyof CamposFormulario>(campo: K, valor: string) {
     setCampos((previo) => ({ ...previo, [campo]: valor }));
@@ -81,18 +101,27 @@ export default function FormDiagnostico() {
     });
   }
 
-  /** `valorNuevo` es para los controles que avisan al confirmar en vez de al
-   *  tipear (el combo de localidad): ahí el `setCampos` todavía no se aplicó y
-   *  validar contra `campos` daría el valor anterior. */
-  function validarCampo(campo: keyof CamposFormulario, valorNuevo?: string) {
-    const todos = validarFormulario(
-      valorNuevo === undefined ? campos : { ...campos, [campo]: valorNuevo },
-    );
+  function validarCampo(campo: keyof CamposFormulario) {
+    const todos = validarFormulario(campos);
     setErrores((previo) => {
       const siguiente = { ...previo };
       if (todos[campo]) siguiente[campo] = todos[campo];
       else delete siguiente[campo];
       return siguiente;
+    });
+  }
+
+  /** Lleva a lo primero que falta: con tantos campos, un error abajo del todo
+   *  no se ve. Espera un cuadro por si hubo que cambiar de paso. */
+  function mostrarErrores(encontrados: ErroresFormulario) {
+    setErrores((previo) => ({ ...previo, ...encontrados }));
+    const primero = primerError(encontrados);
+    if (!primero) return;
+    setPaso(primero.paso);
+    requestAnimationFrame(() => {
+      const control = formulario.current?.querySelector<HTMLElement>(`[name="${primero.campo}"]`);
+      control?.focus({ preventScroll: true });
+      (control?.closest("fieldset") ?? control)?.scrollIntoView({ block: "center" });
     });
   }
 
@@ -105,7 +134,7 @@ export default function FormDiagnostico() {
   function siguiente() {
     const encontrados = validarPaso(1, campos);
     if (Object.keys(encontrados).length > 0) {
-      setErrores((previo) => ({ ...previo, ...encontrados }));
+      mostrarErrores(encontrados);
       return;
     }
     irAPaso(2);
@@ -116,19 +145,27 @@ export default function FormDiagnostico() {
 
     const encontrados = validarFormulario(campos);
     if (Object.keys(encontrados).length > 0) {
-      setErrores(encontrados);
-      // Si lo que falla quedó atrás, volvemos ahí para que lo pueda corregir.
-      const pasoConError = primerPasoConError(encontrados);
-      if (pasoConError && pasoConError !== paso) irAPaso(pasoConError);
+      mostrarErrores(encontrados);
+      return;
+    }
+    if (CLAVE_CAPTCHA && !captcha) {
+      setErrorEnvio({
+        tipo: "generico",
+        mensaje: "Falta la verificación de seguridad. Esperá unos segundos y probá de nuevo.",
+      });
       return;
     }
 
     setEnviando(true);
+    if (prueba) {
+      router.push("/analizando/ejemplo");
+      return;
+    }
     try {
       const respuesta = await fetch("/api/diagnostics", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(armarPayload(campos, competidores, honeypot)),
+        body: JSON.stringify(armarPayload(campos, competidores, { honeypot, captcha, codigo })),
       });
 
       // El endpoint siempre responde JSON, pero un 500 de infra podría no hacerlo.
@@ -145,9 +182,9 @@ export default function FormDiagnostico() {
       if (respuesta.status === 409) {
         setErrorEnvio({
           tipo: "duplicado",
-          mensaje: cuerpo?.error ?? "Este email ya generó un diagnóstico.",
+          mensaje: cuerpo?.error ?? "Este pago ya se usó para una auditoría.",
         });
-      } else if (respuesta.status === 400) {
+      } else if ([400, 402, 403, 413, 503].includes(respuesta.status)) {
         setErrorEnvio({
           tipo: "generico",
           mensaje: cuerpo?.error ?? "Revisá los datos e intentá de nuevo.",
@@ -166,12 +203,15 @@ export default function FormDiagnostico() {
       });
     }
     setEnviando(false);
+    setCaptcha("");
+    setVueltaCaptcha((n) => n + 1);
   }
 
   /** Un solo submit para los dos pasos: así Enter en un input del paso 1
    *  avanza en vez de disparar el POST con la mitad de los datos. */
   function alEnviar(evento: React.FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    if (enviando) return;
     if (paso === 1) siguiente();
     else void enviar();
   }
@@ -189,7 +229,7 @@ export default function FormDiagnostico() {
       </h1>
       <p className="mt-2 text-tinta">{bajada}</p>
 
-      <form onSubmit={alEnviar} noValidate className="mt-8">
+      <form ref={formulario} onSubmit={alEnviar} noValidate className="mt-8">
         {/* Un key por paso para que React no reuse nodos entre uno y otro.
             Sin keys, el botón "Volver" (type="button") se reciclaba como
             "Siguiente" (type="submit") dentro del mismo clic, y al terminar el
@@ -199,7 +239,8 @@ export default function FormDiagnostico() {
           <Fragment key="paso-1">
             <Campo
               id="name"
-              label="Nombre de tu empresa"
+              label="Nombre de la empresa"
+              maxLength={LARGOS.name}
               placeholder="Ej. Constructora del Sur S.A."
               valor={campos.name}
               error={errores.name}
@@ -212,6 +253,7 @@ export default function FormDiagnostico() {
               id="website"
               label="Sitio web"
               hint="es lo que vamos a analizar"
+              maxLength={LARGOS.website}
               placeholder="https://tuempresa.com"
               valor={campos.website}
               error={errores.website}
@@ -228,79 +270,63 @@ export default function FormDiagnostico() {
               autoComplete="url"
             />
 
-            <div className="grid grid-cols-1 gap-4 min-[520px]:grid-cols-2">
+            <Campo
+              id="red"
+              label="Instagram u otra red principal"
+              hint="opcional"
+              placeholder="@tuempresa"
+              maxLength={LARGOS.red}
+              valor={campos.red}
+              error={errores.red}
+              onChange={(v) => actualizar("red", v)}
+              onBlur={() => {
+                setCampos((previo) => ({ ...previo, red: normalizarRed(previo.red) }));
+                validarCampo("red");
+              }}
+              autoComplete="off"
+            />
+
+            <Opciones
+              id="vende"
+              label="¿Qué venden?"
+              opciones={VENDE}
+              valor={campos.vende}
+              error={errores.vende}
+              onChange={(v) => actualizar("vende", v)}
+            />
+
+            <Opciones
+              id="zona"
+              label="¿En qué zona venden?"
+              opciones={ZONAS}
+              valor={campos.zona}
+              error={errores.zona}
+              onChange={(v) => actualizar("zona", v)}
+            />
+
+            {campos.zona === OTRA_PROVINCIA && (
               <CampoSelect
-                id="industry"
-                label="Rubro"
-                valor={campos.industry}
-                error={errores.industry}
-                onChange={(v) => actualizar("industry", v)}
-                onBlur={() => validarCampo("industry")}
+                id="provincia"
+                label="¿Cuál?"
+                valor={campos.provincia}
+                error={errores.provincia}
+                onChange={(v) => actualizar("provincia", v)}
+                onBlur={() => validarCampo("provincia")}
               >
-                <option value="">Seleccioná…</option>
-                {RUBROS.map((rubro) => (
-                  <option key={rubro} value={rubro}>
-                    {rubro}
+                <option value="">Elegí la provincia…</option>
+                {PROVINCIAS.map((provincia) => (
+                  <option key={provincia} value={provincia}>
+                    {provincia}
                   </option>
                 ))}
               </CampoSelect>
-
-              <ComboLocalidad
-                id="localidad"
-                valor={campos.localidad}
-                error={errores.localidad}
-                onChange={(v) => actualizar("localidad", v)}
-                onCerrar={(v) => validarCampo("localidad", v)}
-              />
-            </div>
-
-            <fieldset className="mb-5">
-              <legend className="mb-2 block text-[0.9rem] font-semibold text-navy">
-                ¿A quién le vendés?
-              </legend>
-              <div
-                className="flex flex-wrap gap-2.5"
-                aria-describedby={errores.client_type ? "client_type-error" : undefined}
-              >
-                {TIPOS_CLIENTE.map((tipo) => {
-                  const activo = campos.client_type === tipo.value;
-                  return (
-                    <label
-                      key={tipo.value}
-                      className={`cursor-pointer rounded-full border-[1.5px] px-[18px] py-2.5 text-[0.9rem] transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-magenta/40 ${
-                        activo
-                          ? "border-transparent bg-[image:var(--grad)] text-white"
-                          : errores.client_type
-                            ? "border-warn text-navy"
-                            : "border-linea text-navy hover:border-tinta2"
-                      }`}
-                    >
-                      <input
-                        type="radio"
-                        name="client_type"
-                        value={tipo.value}
-                        checked={activo}
-                        onChange={() => actualizar("client_type", tipo.value)}
-                        className="sr-only"
-                      />
-                      {tipo.label}
-                    </label>
-                  );
-                })}
-              </div>
-              {errores.client_type && (
-                <p id="client_type-error" className="mt-1.5 text-[0.82rem] text-warn">
-                  {errores.client_type}
-                </p>
-              )}
-            </fieldset>
+            )}
 
             <Competidores valores={competidores} onChange={setCompetidores} />
 
             <div className="mt-8 flex justify-end">
               <button
                 type="submit"
-                disabled={!puedeAvanzar}
                 className="inline-flex items-center justify-center gap-2 rounded-[11px] bg-[image:var(--grad)] px-[26px] py-3.5 text-[0.95rem] font-semibold text-white shadow-[0_6px_18px_rgba(181,12,197,.28)] transition hover:not-disabled:-translate-y-px disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
               >
                 Siguiente <Flecha />
@@ -309,10 +335,52 @@ export default function FormDiagnostico() {
           </Fragment>
         ) : (
           <Fragment key="paso-2">
+            <Opciones
+              id="facturacion"
+              label="Facturación mensual aproximada"
+              opciones={FACTURACION}
+              valor={campos.facturacion}
+              error={errores.facturacion}
+              onChange={(v) => actualizar("facturacion", v)}
+            />
+            <Opciones
+              id="equipo"
+              label="¿Tienen equipo comercial propio?"
+              opciones={EQUIPO}
+              valor={campos.equipo}
+              error={errores.equipo}
+              onChange={(v) => actualizar("equipo", v)}
+            />
+            <Opciones
+              id="cierre"
+              label="¿Cuánto tarda en cerrarse una venta?"
+              opciones={CIERRE}
+              valor={campos.cierre}
+              error={errores.cierre}
+              onChange={(v) => actualizar("cierre", v)}
+            />
+            <Opciones
+              id="inversion"
+              label="¿Cuánto invierten por mes en marketing?"
+              hint="pauta + agencia"
+              opciones={INVERSION}
+              valor={campos.inversion}
+              error={errores.inversion}
+              onChange={(v) => actualizar("inversion", v)}
+            />
+            <Opciones
+              id="rol"
+              label="Tu rol"
+              opciones={ROLES}
+              valor={campos.rol}
+              error={errores.rol}
+              onChange={(v) => actualizar("rol", v)}
+            />
             <Campo
               id="contact_name"
               label="Tu nombre"
               placeholder="Nombre y apellido"
+              maxLength={LARGOS.contact_name}
               valor={campos.contact_name}
               error={errores.contact_name}
               onChange={(v) => actualizar("contact_name", v)}
@@ -322,7 +390,8 @@ export default function FormDiagnostico() {
             <Campo
               id="contact_email"
               label="Email"
-              hint="te avisamos acá"
+              ayuda="Para avisarte cuando esté listo tu informe."
+              maxLength={LARGOS.contact_email}
               placeholder="vos@tuempresa.com"
               valor={campos.contact_email}
               error={errores.contact_email}
@@ -333,7 +402,38 @@ export default function FormDiagnostico() {
               autoComplete="email"
             />
 
+            <Campo
+              id="whatsapp"
+              label="WhatsApp"
+              hint="opcional"
+              ayuda="Para que Qualita se pueda contactar con vos."
+              placeholder="11 2345 6789"
+              maxLength={LARGOS.whatsapp}
+              valor={campos.whatsapp}
+              error={errores.whatsapp}
+              onChange={(v) => actualizar("whatsapp", v)}
+              onBlur={() => validarCampo("whatsapp")}
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+            />
+
             <Honeypot valor={honeypot} onChange={setHoneypot} />
+
+            {CLAVE_CAPTCHA && (
+              <Captcha
+                key={vueltaCaptcha}
+                onToken={setCaptcha}
+                onFalla={() => {
+                  setCaptcha("");
+                  setErrorEnvio({
+                    tipo: "generico",
+                    mensaje:
+                      "No cargó la verificación de seguridad. Si usás un bloqueador, pausalo y recargá la página.",
+                  });
+                }}
+              />
+            )}
 
             {errorEnvio && <AvisoError error={errorEnvio} />}
 
@@ -350,7 +450,7 @@ export default function FormDiagnostico() {
               </button>
               <button
                 type="submit"
-                disabled={!puedeEnviar}
+                disabled={enviando}
                 className="inline-flex flex-1 items-center justify-center gap-2 rounded-[11px] bg-[image:var(--grad)] px-[18px] py-3.5 text-[0.95rem] font-semibold text-white shadow-[0_6px_18px_rgba(181,12,197,.28)] transition hover:not-disabled:-translate-y-px disabled:cursor-not-allowed disabled:opacity-45 disabled:shadow-none"
               >
                 {enviando ? (
@@ -371,7 +471,9 @@ export default function FormDiagnostico() {
 
         <p className="mt-5 flex items-center gap-2 text-[0.82rem] text-tinta2">
           <Candado />
-          Usamos solo información pública. No pedimos accesos ni contraseñas.
+          {paso === 1
+            ? "Analizamos información pública. No pedimos accesos ni contraseñas."
+            : "Lo que facturan e invierten no aparece en el informe."}
         </p>
       </form>
     </div>
@@ -380,10 +482,68 @@ export default function FormDiagnostico() {
 
 /* ---------- piezas de UI ---------- */
 
-/** Repetidor de sitios de competidores: hasta MAX_COMPETIDORES inputs. Es
- *  opcional y no valida nada —un sitio mal escrito no puede trabar un
- *  diagnóstico—: lo que quede vacío o repetido lo descarta `armarPayload`
- *  antes de enviar, y el https:// se completa al salir del campo. */
+/** Un grupo de opciones para elegir una sola. */
+function Opciones({
+  id,
+  label,
+  hint,
+  opciones,
+  valor,
+  error,
+  onChange,
+}: {
+  id: keyof CamposFormulario;
+  label: string;
+  hint?: string;
+  opciones: readonly string[];
+  valor: string;
+  error?: string;
+  onChange: (valor: string) => void;
+}) {
+  return (
+    <fieldset className="mb-6" aria-describedby={error ? `${id}-error` : undefined}>
+      <legend className="mb-2.5 block text-[0.9rem] font-semibold text-navy">
+        {label}{" "}
+        {hint && <span className="text-[0.8rem] font-normal text-tinta2">{hint}</span>}
+      </legend>
+      <div className="flex flex-wrap gap-2">
+        {opciones.map((opcion) => {
+          const activo = valor === opcion;
+          return (
+            <label
+              key={opcion}
+              className={`cursor-pointer rounded-full border-[1.5px] px-4 py-2.5 text-[0.88rem] transition has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-magenta/40 ${
+                activo
+                  ? "border-magenta bg-magenta/[.07] font-semibold text-magenta"
+                  : error
+                    ? "border-warn bg-white text-navy"
+                    : "border-linea bg-white text-navy hover:border-tinta2"
+              }`}
+            >
+              <input
+                type="radio"
+                name={id}
+                value={opcion}
+                checked={activo}
+                onChange={() => onChange(opcion)}
+                className="sr-only"
+              />
+              {opcion}
+            </label>
+          );
+        })}
+      </div>
+      {error && (
+        <p id={`${id}-error`} className="mt-2 text-[0.82rem] text-warn">
+          {error}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+/** Hasta MAX_COMPETIDORES, por nombre o por sitio. Es opcional y no valida
+ *  nada: lo vacío o repetido lo descarta `armarPayload`. */
 function Competidores({
   valores,
   onChange,
@@ -391,90 +551,53 @@ function Competidores({
   valores: string[];
   onChange: (valores: string[]) => void;
 }) {
-  function actualizarUno(indice: number, valor: string) {
+  const cambiar = (indice: number, valor: string) =>
     onChange(valores.map((previo, i) => (i === indice ? valor : previo)));
-  }
-
-  /** Al salir del campo le completamos el https://, igual que en el sitio de
-   *  la empresa, para que vea la dirección que vamos a mirar. */
-  function normalizarUno(indice: number) {
-    const normalizado = normalizarSitioCompetidor(valores[indice] ?? "");
-    if (normalizado === valores[indice]) return;
-    onChange(valores.map((previo, i) => (i === indice ? normalizado : previo)));
-  }
-
-  function quitar(indice: number) {
-    const restantes = valores.filter((_, i) => i !== indice);
-    // Nunca nos quedamos sin ningún input: el campo sigue estando disponible.
-    onChange(restantes.length > 0 ? restantes : [""]);
-  }
 
   return (
     <fieldset className="mb-5">
       <legend className="mb-1 block text-[0.9rem] font-semibold text-navy">
-        Sitio de competidores{" "}
-        <span className="text-[0.8rem] font-normal text-tinta2">opcional</span>
+        Tus 3 competidores principales{" "}
+        <span className="text-[0.8rem] font-normal text-tinta2">nombre o sitio</span>
       </legend>
       <p id="competidores-ayuda" className="mb-2.5 text-[0.82rem] text-tinta2">
-        Si los conocés, cargá hasta {MAX_COMPETIDORES} sitios. Si no, los detectamos
-        nosotros.
+        Si no los tenés claros, dejalo vacío y los buscamos nosotros.
       </p>
-
       <div className="flex flex-col gap-2.5">
         {valores.map((valor, indice) => (
-          <div key={indice} className="flex items-center gap-2">
-            <input
-              type="text"
-              value={valor}
-              onChange={(e) => actualizarUno(indice, e.target.value)}
-              onBlur={() => normalizarUno(indice)}
-              placeholder={indice === 0 ? "https://competidor.com" : "Otro sitio"}
-              aria-label={`Sitio del competidor ${indice + 1}`}
-              aria-describedby="competidores-ayuda"
-              inputMode="url"
-              autoComplete="off"
-              className="w-full rounded-[12px] border-[1.5px] border-linea bg-white px-4 py-3.5 text-base text-navy transition outline-none placeholder:text-tinta2 focus:border-magenta focus:shadow-[0_0_0_4px_rgba(181,12,197,.1)]"
-            />
-            {valores.length > 1 && (
-              <button
-                type="button"
-                onClick={() => quitar(indice)}
-                aria-label={`Quitar el sitio del competidor ${indice + 1}`}
-                className="flex-none rounded-[10px] border-[1.5px] border-linea bg-white p-3 text-tinta2 transition hover:border-tinta2 hover:text-navy"
-              >
-                <Cruz />
-              </button>
-            )}
-          </div>
+          <input
+            key={indice}
+            type="text"
+            value={valor}
+            maxLength={LARGOS.competidor}
+            onChange={(e) => cambiar(indice, e.target.value)}
+            onBlur={() => cambiar(indice, normalizarSitioCompetidor(valor))}
+            placeholder={`Competidor ${indice + 1}`}
+            aria-label={`Competidor ${indice + 1}`}
+            aria-describedby="competidores-ayuda"
+            autoComplete="off"
+            className="w-full rounded-[12px] border-[1.5px] border-linea bg-white px-4 py-3.5 text-base text-navy transition outline-none placeholder:text-tinta2 focus:border-magenta focus:shadow-[0_0_0_4px_rgba(181,12,197,.1)]"
+          />
         ))}
       </div>
-
-      {valores.length < MAX_COMPETIDORES && (
-        <button
-          type="button"
-          onClick={() => onChange([...valores, ""])}
-          className="mt-2.5 inline-flex items-center gap-1.5 text-[0.85rem] font-semibold text-magenta transition hover:text-navy"
-        >
-          <Mas /> Agregar otro sitio
-        </button>
-      )}
     </fieldset>
   );
 }
 
 /** Aviso de privacidad (Ley 25.326, art. 6: informar para qué se piden los
  *  datos, quién los guarda y cómo ejercer los derechos). Va justo antes del
- *  envío, que es cuando se entregan el nombre y el email.
+ *  envío, que es cuando se entregan el nombre, el email y el WhatsApp.
  *
  *  Todo lo que dice tiene que seguir siendo cierto: a Claude le llegan los
- *  datos de la EMPRESA y los hechos del sitio (lib/analysis/prompt.ts), nunca
- *  el nombre ni el email del contacto; el email solo sale hacia el proveedor
- *  de mails para mandar el informe. Si eso cambia, este texto cambia. */
+ *  datos de la EMPRESA, incluidos los rangos que declara, y los hechos del
+ *  sitio (lib/analysis/prompt.ts), nunca el nombre, el email, el WhatsApp ni el rol; el
+ *  email solo sale hacia el proveedor de mails para mandar el informe. Si eso
+ *  cambia, este texto cambia. */
 function AvisoPrivacidad() {
   return (
     <div className="mt-6 text-[0.8rem] leading-relaxed text-tinta2">
       <p>
-        Al generar el diagnóstico aceptás que Qualita Studio use tu nombre y tu email para
+        Al generar el diagnóstico aceptás que Qualita Studio use tu nombre, tu email y tu WhatsApp para
         mandarte el informe y contactarte sobre él. No los compartimos con terceros para otros
         fines.
       </p>
@@ -493,9 +616,14 @@ function AvisoPrivacidad() {
           </p>
           <p>
             <b className="font-semibold text-navy">Con quién se procesan:</b> los datos de la
-            empresa y de su sitio pasan por las herramientas con las que hacemos el análisis. Tu
-            nombre y tu email se guardan en nuestra base de datos y el email se usa solo para
-            enviarte el informe. No los vendemos ni los cedemos.
+            empresa, incluidos los rangos de facturación e inversión, y los de su sitio pasan por
+            las herramientas con las que hacemos el análisis. La facturación y la inversión no se
+            escriben en el informe. Tu nombre, tu email, tu WhatsApp y tu rol se guardan en nuestra base de
+            datos y no pasan por el análisis. No los vendemos ni los cedemos.
+          </p>
+          <p>
+            <b className="font-semibold text-navy">Seguridad:</b> para frenar envíos automáticos
+            guardamos por 48 horas un código que sale de tu conexión, sin tu dirección IP{CLAVE_CAPTCHA ? ", y usamos la verificación de Cloudflare" : ""}.
           </p>
           <p>
             <b className="font-semibold text-navy">Tus derechos:</b> podés pedir ver, corregir o
@@ -588,7 +716,10 @@ type CampoProps = {
   onChange: (valor: string) => void;
   onBlur: () => void;
   type?: string;
-  inputMode?: "url" | "email";
+  /** Va abajo del título y se lee junto con el campo. */
+  ayuda?: string;
+  maxLength?: number;
+  inputMode?: "url" | "email" | "tel";
   autoComplete?: string;
 };
 
@@ -602,6 +733,8 @@ function Campo({
   onChange,
   onBlur,
   type = "text",
+  ayuda,
+  maxLength,
   inputMode,
   autoComplete,
 }: CampoProps) {
@@ -611,10 +744,16 @@ function Campo({
         {label}{" "}
         {hint && <span className="text-[0.8rem] font-normal text-tinta2">{hint}</span>}
       </label>
+      {ayuda && (
+        <p id={`${id}-ayuda`} className="-mt-1 mb-2 text-[0.82rem] text-tinta2">
+          {ayuda}
+        </p>
+      )}
       <input
         id={id}
         name={id}
         type={type}
+        maxLength={maxLength}
         inputMode={inputMode}
         autoComplete={autoComplete}
         placeholder={placeholder}
@@ -622,7 +761,7 @@ function Campo({
         onChange={(e) => onChange(e.target.value)}
         onBlur={onBlur}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
+        aria-describedby={[ayuda && `${id}-ayuda`, error && `${id}-error`].filter(Boolean).join(" ") || undefined}
         className={`w-full rounded-[12px] border-[1.5px] bg-white px-4 py-3.5 text-base text-navy transition outline-none placeholder:text-tinta2 ${
           error
             ? "border-warn focus:shadow-[0_0_0_4px_rgba(224,73,47,.12)]"
@@ -720,42 +859,6 @@ function AvisoError({ error }: { error: NonNullable<ErrorEnvio> }) {
         </p>
       )}
     </div>
-  );
-}
-
-function Cruz() {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      className="block"
-      aria-hidden="true"
-    >
-      <path d="M6 6l12 12M18 6 6 18" />
-    </svg>
-  );
-}
-
-function Mas() {
-  return (
-    <svg
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.6"
-      strokeLinecap="round"
-      className="flex-none"
-      aria-hidden="true"
-    >
-      <path d="M12 5v14M5 12h14" />
-    </svg>
   );
 }
 

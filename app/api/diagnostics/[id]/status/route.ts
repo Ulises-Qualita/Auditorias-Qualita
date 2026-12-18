@@ -39,8 +39,20 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/diagnostics/[id
       ? Math.max(0, Date.now() - new Date(data.updated_at).getTime())
       : null;
 
+  // En la fila por un reintento automático: espera minutos, no segundos. Si la
+  // consulta falla se muestra la espera común.
+  let reintento = false;
+  if (data.status === "pending") {
+    const { data: pago } = await supabase
+      .from("pagos")
+      .select("reintentado_en")
+      .eq("diagnostic_id", id)
+      .maybeSingle();
+    reintento = Boolean(pago?.reintentado_en);
+  }
+
   return NextResponse.json(
-    { status: data.status, token: share?.token ?? null, transcurridoMs },
+    { status: data.status, token: share?.token ?? null, transcurridoMs, reintento },
     // Es un endpoint de polling: cachearlo lo volvería inútil.
     { status: 200, headers: { "cache-control": "no-store" } },
   );

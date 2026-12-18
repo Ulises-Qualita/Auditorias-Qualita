@@ -249,14 +249,12 @@ export function Portada({
   competidores,
   fuente,
   score,
-  preliminar,
 }: {
   empresa: string;
   tesis: { titular: string; bajada: string };
   competidores: string[];
   fuente: string;
   score: number | null;
-  preliminar: boolean;
 }) {
   const nivel = score === null ? null : nivelDeScore(score);
   const claseNivel =
@@ -284,7 +282,6 @@ export function Portada({
                 Qualita Studio · Diagnóstico digital
                 {competidores.length > 0 ? " y benchmark" : ""}
               </span>
-              {preliminar && <span className={s.revision}>En revisión</span>}
             </div>
             <h1 className={cx(s.big, empresa.length > 16 && s.bigLargo)}>
               {empresa}

@@ -1,24 +1,43 @@
+import {
+  CIERRE,
+  EQUIPO,
+  FACTURACION,
+  INVERSION,
+  OTRA_PROVINCIA,
+  PROVINCIAS,
+  ROLES,
+  VENDE,
+  ZONAS,
+} from "./perfil";
+
 /** Validación del formulario del cliente.
  *
- *  Replica los criterios del zod de `app/api/diagnostics/route.ts` para dar
- *  feedback antes de la request. NO es la fuente de verdad: el endpoint valida
- *  de nuevo y su resultado manda. Si cambian las reglas allá, actualizar acá.
- *  A propósito no importa zod: sería una segunda fuente de verdad disfrazada.
+ *  Da feedback antes de la request. NO es la fuente de verdad: el endpoint
+ *  (`app/api/diagnostics/route.ts`) valida de nuevo con zod y su resultado
+ *  manda. Los criterios finos (sitio, red, WhatsApp) son funciones de acá que
+ *  el endpoint reusa, para que no se separen.
  *
- *  Desde 2026-09-15 TODOS los campos son obligatorios. El sitio lo es porque
- *  sin él el análisis no tiene qué mirar; rubro, localidad y tipo de cliente
- *  porque son el contexto con el que Claude interpreta los hechos. */
+ *  Opcionales: la red, los competidores y el WhatsApp. El resto es obligatorio;
+ *  en la facturación se puede elegir no decirla. */
 
 export type CamposFormulario = {
   name: string;
   website: string;
-  industry: string;
-  /** Localidad con su provincia ("Bahía Blanca, Buenos Aires"). Viaja al
-   *  endpoint como `province`, que es la columna que existe en la base. */
-  localidad: string;
-  client_type: string;
+  /** Instagram u otra red: usuario o link. Opcional. */
+  red: string;
+  vende: string;
+  zona: string;
+  /** Solo cuando la zona es "Otra provincia". */
+  provincia: string;
+  facturacion: string;
+  equipo: string;
+  cierre: string;
+  inversion: string;
+  rol: string;
   contact_name: string;
   contact_email: string;
+  /** Opcional. */
+  whatsapp: string;
 };
 
 export type ErroresFormulario = Partial<Record<keyof CamposFormulario, string>>;
@@ -95,29 +114,58 @@ export function esEmailValido(valor: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(limpio);
 }
 
+/** Largo máximo de cada texto libre. El endpoint los hace cumplir. */
+export const LARGOS = { name: 120, website: 300, red: 200, competidor: 160, contact_name: 120, contact_email: 254, whatsapp: 30 } as const;
+
+const REDES = /(^|\.)(instagram|facebook|fb|tiktok|linkedin|twitter|x|youtube|linktr|wa|whatsapp)\.(com|ee|me)$/i;
+
+/** Qué tiene de malo el sitio, o null si se puede analizar. Un perfil de
+ *  Instagram en el lugar del sitio gastaría un análisis entero en nada. */
+export function errorDeSitio(valor: string): string | null {
+  if (!valor.trim()) return "Falta el sitio web";
+  if (!esUrlValida(valor)) return "El sitio no es una URL válida";
+  const url = new URL(normalizarWebsite(valor));
+  if (REDES.test(url.hostname)) return "Acá va tu sitio web. La red social va en el campo de abajo";
+  // Una IP o una URL con usuario y clave no es el sitio de una empresa.
+  if (/^[\d.]+$/.test(url.hostname) || url.hostname.startsWith("[") || url.username || url.password) {
+    return "El sitio no es una URL válida";
+  }
+  return null;
+}
+
+/** "@acme", "acme" o el link al perfil, siempre con la misma forma. */
+export function normalizarRed(valor: string): string {
+  const limpio = valor.trim();
+  if (!limpio) return "";
+  if (/^https?:\/\//i.test(limpio)) return limpio;
+  if (limpio.includes("/")) return `https://${limpio}`;
+  return limpio.startsWith("@") ? limpio : `@${limpio}`;
+}
+
+export function esRedValida(valor: string): boolean {
+  const red = normalizarRed(valor);
+  if (!red) return true;
+  return red.startsWith("@") ? /^@[\w.-]{2,60}$/.test(red) : !/\s/.test(red) && esUrlValida(red);
+}
+
+/** Entre 8 y 15 números, con los separadores que usa la gente. */
+export function esWhatsappValido(valor: string): boolean {
+  const limpio = valor.trim();
+  if (!limpio) return true;
+  const digitos = limpio.replace(/\D/g, "").length;
+  return /^\+?[\d\s().-]+$/.test(limpio) && digitos >= 8 && digitos <= 15;
+}
+
 /** Los dos pasos del formulario del cliente. */
 export type Paso = 1 | 2;
 
-/** Qué campo se muestra en qué paso. Lo usamos para validar de a un paso y
- *  para saber a cuál volver si el submit final encuentra algo mal atrás. */
+/** Qué campo se muestra en qué paso, en el orden de la pantalla. */
 export const CAMPOS_PASO: Record<Paso, readonly (keyof CamposFormulario)[]> = {
-  1: ["name", "website", "industry", "localidad", "client_type"],
-  2: ["contact_name", "contact_email"],
+  1: ["name", "website", "red", "vende", "zona", "provincia"],
+  2: ["facturacion", "equipo", "cierre", "inversion", "rol", "contact_name", "contact_email", "whatsapp"],
 };
 
-/** Habilita o no el botón del paso: no hay campos opcionales, así que alcanza
- *  con que ese paso no tenga ningún error. */
-export function pasoCompleto(paso: Paso, campos: CamposFormulario): boolean {
-  return Object.keys(validarPaso(paso, campos)).length === 0;
-}
-
-/** Todo el formulario listo para enviar. */
-export function requeridosCompletos(campos: CamposFormulario): boolean {
-  return Object.keys(validarFormulario(campos)).length === 0;
-}
-
-/** Solo los errores del paso pedido. Deriva de validarFormulario para no
- *  duplicar criterios. */
+/** Solo los errores del paso pedido. */
 export function validarPaso(paso: Paso, campos: CamposFormulario): ErroresFormulario {
   const todos = validarFormulario(campos);
   const errores: ErroresFormulario = {};
@@ -127,68 +175,75 @@ export function validarPaso(paso: Paso, campos: CamposFormulario): ErroresFormul
   return errores;
 }
 
-/** Primer paso que tenga algún error, o null si está todo bien. */
-export function primerPasoConError(errores: ErroresFormulario): Paso | null {
-  const conError = Object.keys(errores) as (keyof CamposFormulario)[];
-  if (conError.some((campo) => CAMPOS_PASO[1].includes(campo))) return 1;
-  return conError.length > 0 ? 2 : null;
+/** El primer campo con error, en el orden de la pantalla, y su paso. */
+export function primerError(
+  errores: ErroresFormulario,
+): { paso: Paso; campo: keyof CamposFormulario } | null {
+  for (const paso of [1, 2] as const) {
+    const campo = CAMPOS_PASO[paso].find((c) => errores[c]);
+    if (campo) return { paso, campo };
+  }
+  return null;
 }
 
 export function validarFormulario(campos: CamposFormulario): ErroresFormulario {
   const errores: ErroresFormulario = {};
+  const elegir = (campo: keyof CamposFormulario, opciones: readonly string[], mensaje: string) => {
+    if (!opciones.includes(campos[campo])) errores[campo] = mensaje;
+  };
 
-  if (!campos.name.trim()) {
-    errores.name = "Falta el nombre de la empresa";
-  }
-  if (!campos.website.trim()) {
-    errores.website = "Falta el sitio web";
-  } else if (!esUrlValida(campos.website)) {
-    errores.website = "El sitio no es una URL válida";
-  }
-  if (!campos.industry.trim()) {
-    errores.industry = "Elegí un rubro";
-  }
-  if (!campos.localidad.trim()) {
-    errores.localidad = "Falta la localidad";
-  }
-  if (!campos.client_type.trim()) {
-    errores.client_type = "Elegí a quién le vendés";
-  }
-  if (!campos.contact_name.trim()) {
-    errores.contact_name = "Falta tu nombre";
-  }
-  if (!campos.contact_email.trim()) {
-    errores.contact_email = "Falta tu email";
-  } else if (!esEmailValido(campos.contact_email)) {
-    errores.contact_email = "El email no es válido";
+  if (!campos.name.trim()) errores.name = "Falta el nombre de la empresa";
+  const sitio = errorDeSitio(campos.website);
+  if (sitio) errores.website = sitio;
+  if (!esRedValida(campos.red)) errores.red = "Poné tu usuario (@tuempresa) o el link al perfil";
+  elegir("vende", VENDE, "Elegí qué venden");
+  elegir("zona", ZONAS, "Elegí en qué zona venden");
+  if (campos.zona === OTRA_PROVINCIA) elegir("provincia", PROVINCIAS, "Elegí la provincia");
+
+  elegir("facturacion", FACTURACION, "Elegí una opción");
+  elegir("equipo", EQUIPO, "Elegí una opción");
+  elegir("cierre", CIERRE, "Elegí una opción");
+  elegir("inversion", INVERSION, "Elegí una opción");
+  elegir("rol", ROLES, "Elegí tu rol");
+  if (!campos.contact_name.trim()) errores.contact_name = "Falta tu nombre";
+  if (!campos.contact_email.trim()) errores.contact_email = "Falta tu email";
+  else if (!esEmailValido(campos.contact_email)) errores.contact_email = "El email no es válido";
+  if (!esWhatsappValido(campos.whatsapp)) {
+    errores.whatsapp = "Poné el número con código de área, por ejemplo 11 2345 6789";
   }
 
   return errores;
 }
 
-/** Arma el JSON que espera el endpoint.
- *  `localidad` sale como `province`: la columna de la base se sigue llamando
- *  así y guarda "Bahía Blanca, Buenos Aires".
- *  `competidores` son los sitios de los competidores y es opcional: se
- *  sanitiza acá (sin vacíos, sin repetidos, hasta 3) y la clave solo viaja si
- *  quedó alguno.
- *  `honeypot` es el campo trampa: un humano siempre lo manda vacío. Va tal cual
- *  y decide el endpoint; acá no filtramos nada. */
+/** Arma el JSON que espera el endpoint. Lo opcional viaja solo si se cargó.
+ *  `honeypot` es el campo trampa y `captcha` el comprobante anti-bot y `codigo`
+ *  el del pago: los juzga el endpoint. */
 export function armarPayload(
   campos: CamposFormulario,
   competidores: readonly string[] = [],
-  honeypot = "",
+  { honeypot = "", captcha = "", codigo = "" }: { honeypot?: string; captcha?: string; codigo?: string } = {},
 ) {
-  const listaCompetidores = sanitizarCompetidores(competidores);
+  const lista = sanitizarCompetidores(competidores);
+  const red = normalizarRed(campos.red);
+  const whatsapp = campos.whatsapp.trim();
   return {
     company_website_url: honeypot,
+    codigo,
     name: campos.name.trim(),
     website: normalizarWebsite(campos.website),
-    industry: campos.industry.trim(),
-    province: campos.localidad.trim(),
-    client_type: campos.client_type,
+    vende: campos.vende,
+    zona: campos.zona,
+    facturacion: campos.facturacion,
+    equipo: campos.equipo,
+    cierre: campos.cierre,
+    inversion: campos.inversion,
+    rol: campos.rol,
     contact_name: campos.contact_name.trim(),
     contact_email: campos.contact_email.trim().toLowerCase(),
-    ...(listaCompetidores.length > 0 ? { competidores: listaCompetidores } : {}),
+    ...(campos.zona === OTRA_PROVINCIA ? { provincia: campos.provincia } : {}),
+    ...(red ? { red } : {}),
+    ...(whatsapp ? { whatsapp } : {}),
+    ...(lista.length > 0 ? { competidores: lista } : {}),
+    ...(captcha ? { captcha } : {}),
   };
 }

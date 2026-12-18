@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PRECIO_TEXTO } from "@/lib/pagos/precio";
 import { Auras } from "./_components/Auras";
 
 /** Landing de la vista empresa. Versión corta a propósito: hero, tres pasos y
@@ -17,7 +18,7 @@ export default function Landing() {
         </span>
 
         <div className="relative z-10 mx-auto w-full max-w-[940px]">
-          <Kicker>Autodiagnóstico digital · gratis</Kicker>
+          <Kicker>Auditoría digital</Kicker>
 
           <h1 className="font-display mt-[18px] max-w-[16ch] text-[clamp(2.1rem,5vw,3.4rem)] leading-[1.03] font-bold">
             Conocé tu presencia digital.
@@ -31,15 +32,15 @@ export default function Landing() {
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
             <Link
-              href="/diagnostico"
+              href="/pagar"
               className="inline-flex items-center gap-2 rounded-full bg-[image:var(--grad)] px-7 py-3.5 text-[0.95rem] font-semibold text-white shadow-[0_6px_18px_rgba(181,12,197,.32)] transition hover:-translate-y-px"
             >
-              Empezar mi diagnóstico <Flecha />
+              Pedir mi auditoría <Flecha />
             </Link>
           </div>
 
           <p className="mt-5 text-[0.82rem] text-white/45">
-            Sin costo · usamos solo información pública · no pedimos accesos ni
+            {PRECIO_TEXTO}, pago único · analizamos información pública · no pedimos accesos ni
             contraseñas
           </p>
         </div>
@@ -49,7 +50,7 @@ export default function Landing() {
         <div className="mx-auto w-full max-w-[940px]">
           <KickerClaro>Cómo funciona</KickerClaro>
           <h2 className="font-display mt-2.5 text-[clamp(1.5rem,3vw,2rem)] font-semibold text-navy">
-            Tres pasos, cero fricción
+            Tres pasos
           </h2>
 
           <ol className="mt-8 grid gap-5 sm:grid-cols-3">
@@ -85,13 +86,13 @@ export default function Landing() {
               Empezá por saber dónde estás parado
             </h2>
             <p className="mt-3 max-w-[46ch] text-white/70">
-              El diagnóstico es gratis. Lo que hagas con él, lo decidís vos.
+              Un pago único de {PRECIO_TEXTO}. Lo que hagas con el informe, lo decidís vos.
             </p>
             <Link
-              href="/diagnostico"
+              href="/pagar"
               className="mt-7 inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-[0.95rem] font-semibold text-navy transition hover:-translate-y-px"
             >
-              Empezar mi diagnóstico <Flecha />
+              Pedir mi auditoría <Flecha />
             </Link>
           </div>
         </div>
@@ -102,8 +103,8 @@ export default function Landing() {
 
 const PASOS = [
   {
-    titulo: "Cargás tus datos",
-    texto: "Nombre, sitio y rubro. Un formulario corto, de dos minutos.",
+    titulo: "Pagás y cargás tus datos",
+    texto: "Con Mercado Pago. Después, un formulario corto, de dos pantallas.",
   },
   {
     titulo: "Analizamos",

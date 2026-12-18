@@ -120,7 +120,7 @@ export default async function DiagnosticosPage({ searchParams }: PageProps<"/app
                     </td>
                     <td className="px-4 py-3.5">
                       <span className="block text-[0.88rem] font-semibold text-navy">
-                        {fila.empresa?.contact_name ?? "—"}
+                        {fila.empresa?.contact_name ?? (fila.empresa?.contact_email ? null : "—")}
                       </span>
                       {fila.empresa?.contact_email ? (
                         <a

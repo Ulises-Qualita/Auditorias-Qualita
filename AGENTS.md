@@ -4,13 +4,13 @@ Estoy construyendo una plataforma donde una empresa completa un formulario y rec
 
 ## Estado actual (ya hecho, no rehacer)
 - Supabase con 3 tablas: `companies`, `diagnostics`, `share_tokens`.
-  - `companies`: name, website, industry, province, client_type, contact_name, contact_email, competidores (text[], opcional, hasta 3), created_at.
+  - `companies`: name, website, industry, province, client_type, contact_name, contact_email, competidores (text[], opcional, hasta 3), perfil (jsonb: lo que la empresa declara de su negocio), contact_whatsapp, contact_rol, created_at. Las tres últimas salen de `docs/migracion-formulario.sql`.
   - `diagnostics`: company_id, status (pending|analyzing|preliminary|sent|failed), lead_status (nuevo|contactado|conversacion|cliente|descartado), score_general, score_marca, score_infra, results (jsonb), method_version, reviewed_by, created_at, updated_at.
   - `share_tokens`: token (uuid), diagnostic_id, created_at.
   - RLS activado en las 3, SIN policies todavía (todo pasa por el servidor con la secret key).
-  - Índice único: `companies (lower(contact_email))` → 1 diagnóstico por email.
+  - `pagos` (docs/migracion-pagos.sql): un pago de Mercado Pago por auditoría. Ya NO hay índice único por email: el límite es el pago.
 - Clientes de Supabase en `lib/supabase/client.ts` (browser, publishable key) y `lib/supabase/admin.ts` (servidor, secret key, ignora RLS).
-- Route handler `app/api/diagnostics/route.ts`: valida con zod, crea company + diagnostic + share_token, maneja el email duplicado (error 23505 → 409).
+- Route handler `app/api/diagnostics/route.ts`: valida con zod, toma un pago acreditado y sin usar, y crea company + diagnostic + share_token.
 
 
 ## Reglas duras (importantes)
@@ -30,10 +30,17 @@ Estoy construyendo una plataforma donde una empresa completa un formulario y rec
 - Los canales que salen de la búsqueda (posiciones en Google, Google Ads, Meta Ads, redes, ficha de Google, competencia, páginas internas y arquitectura) viven en bloques APARTE del JSON (`seo`, `google_ads`, `meta_ads`, `mapa_sector`, `ficha_google`, `redes`, `paginas`, `estructura`; el viejo `arquitectura` ya no se genera) y no tocan la madurez de los cinco canales del sitio, que se siguen puntuando solo con los facts. Desde analysis-2.0.0 SÍ se muestran en el informe del cliente, en sus láminas. Un bloque sin nada que decir no se devuelve; nunca se rellena.
 - En modo live el modelo tiene además la herramienta `leer_pagina` (`lib/analysis/lecturas.ts`, tope `MAX_LECTURAS`): el CÓDIGO lee la home de cada competidor y páginas internas del cliente con los mismos recolectores de la home. La tabla de medición de la competencia y la comparación de formularios salen de esas lecturas (`results.lecturas`), no de lo que el modelo diga. Como la URL la elige el modelo, `fetchSite` corre en modo `soloPublico` (rechaza IPs privadas, de loopback y de metadata, también en los redirects).
 - Cada diagnóstico guarda su method_version.
-- Antes de mostrarse "oficial" al cliente, un humano lo revisa (status pasa a 'sent').
+- El formulario (2 pantallas) tiene sus opciones en un solo lugar: `lib/diagnostico/perfil.ts`. A Claude le llega `companies.perfil` (zona, facturación, equipo, cierre, inversión, red), nunca el nombre, el email, el WhatsApp ni el rol. La facturación y la inversión NO se escriben en el informe: se abre con un link sin clave.
+- El alta pública pasa por `lib/seguridad/formulario.ts` antes de escribir: origen, tamaño, campo trampa, captcha de Cloudflare (APAGADO por ahora; se enciende cargando `NEXT_PUBLIC_TURNSTILE_SITE_KEY` y `TURNSTILE_SECRET_KEY`), y el pago. El tope por conexión (`PAGOS_MAX_HORA`, 10) está en la compra (`/api/pagos`); si no se puede controlar, no deja pasar.
+- El informe va directo al cliente, sin revisión humana (2026-12-17). `sent` queda como marca opcional del equipo.
+- Se cobra ANTES del formulario (`lib/pagos/`, $90.000 en `precio.ts`, Checkout Pro). Un pago se acredita SOLO con lo que contesta la API de Mercado Pago, nunca con el aviso ni con la dirección de vuelta. Variables: `MERCADOPAGO_ACCESS_TOKEN`, `MERCADOPAGO_WEBHOOK_SECRET` y, opcional, `AVISOS_A` (a quién avisar; sin ella, matias@).
+- Una auditoría paga que falla se relanza sola UNA vez, a los 10 minutos; si vuelve a fallar, sale un mail al equipo (`resolverFallo` en `lib/inngest/functions.ts`). Las devoluciones se hacen a mano en Mercado Pago.
+- "Simular pago" (`/api/pagos/simular`): para probar sin Mercado Pago. Anda en local y, publicado, SOLO con sesión de la consola, porque la auditoría que habilita es real y cuesta plata. Esos pagos quedan con `mp_payment_id` "simulado-…".
+- Recorrido de prueba sin gastar: `/diagnostico?c=ejemplo` → `/analizando/ejemplo` (espera simulada, con sus variantes) → `/d/ejemplo`. Usa las pantallas reales y no escribe nada.
 
 ## Flujo del producto
-1. Empresa completa el form (1 paso por ahora: datos de empresa + contacto/email al final). No hay paso de redes todavía.
+0. Paga en `/pagar` (Mercado Pago) y vuelve a `/pago/[codigo]`; además le llega el link al formulario por mail.
+1. Empresa completa el form (`/diagnostico?c=<codigo>`): "Tu empresa" y "Para que el informe sea más preciso".
 2. Submit → crea registros → dispara análisis en background.
 3. Pantalla "analizando" con polling del status.
 4. Informe público en /d/[token], con la estructura de `docs/auditoria-ejemplo.html` (ver Reglas duras). El método Qualita y la síntesis se ven completos (ya no hay plan gateado); el CTA a WhatsApp va en la lámina de cierre.

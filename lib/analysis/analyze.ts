@@ -1,6 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 
+import { leerPerfil } from "@/lib/diagnostico/perfil";
 import { sanitizarCompetidores } from "@/lib/diagnostico/validacion";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { collect, COLLECT_VERSION, normalizarEntrada, recorrerSitio, type SiteFacts } from "./collect";
@@ -103,8 +104,11 @@ import {
  *  cambia la nota.
  *  2.8.0: quién recibe la consulta en cada versión de los otros sitios
  *  (collect-1.7.0), y los competidores se eligen entre quienes pagan anuncios
- *  en las búsquedas del comprador, con los descartes explicados. */
-export const ANALYSIS_VERSION = "analysis-2.8.0";
+ *  en las búsquedas del comprador, con los descartes explicados.
+ *  2.9.0: el análisis recibe lo que la empresa declara en el formulario nuevo
+ *  (zona, facturación, equipo, cierre, inversión, red). Los montos no se
+ *  escriben en el informe. */
+export const ANALYSIS_VERSION = "analysis-2.9.0";
 
 /** Queda guardado en `diagnostics.method_version`: dice con qué recolección y
  *  con qué prompt se generó este informe. Sin esto, un informe viejo no se
@@ -379,7 +383,7 @@ export async function prepararAnalisis(
       website: companyRaw.website,
       industry: companyRaw.industry,
       province: companyRaw.province,
-      competidores: await leerCompetidores(supabase, diagnostico.company_id),
+      ...(await leerDeclarado(supabase, diagnostico.company_id)),
     };
 
     // Si PageSpeed ya se midió en su step, el diagnóstico está en 'analyzing'
@@ -647,34 +651,31 @@ export async function registrarLlamada(
   }
 }
 
-/** Los competidores que declaró la empresa en el formulario.
+/** Los competidores y el perfil que declaró la empresa en el formulario.
  *
- *  Va en su propia consulta y tolera el error a propósito: la columna
- *  `competidores` es nueva (docs/migracion-competidores.sql) y, si todavía no
- *  se corrió esa migración, pedirla en el SELECT principal haría fallar el
+ *  Va en su propia consulta y tolera el error a propósito: si todavía no se
+ *  corrieron docs/migracion-competidores.sql y docs/migracion-formulario.sql, pedirla en el SELECT principal haría fallar el
  *  análisis entero por un dato opcional. Sin competidores declarados la
  *  auditoría corre igual: los detecta la búsqueda. */
-async function leerCompetidores(
+async function leerDeclarado(
   supabase: ReturnType<typeof createAdminClient>,
   companyId: string,
-): Promise<string[]> {
+): Promise<Pick<CompanyForAnalysis, "competidores" | "perfil">> {
   const { data, error } = await supabase
     .from("companies")
-    .select("competidores")
+    .select("competidores, perfil")
     .eq("id", companyId)
     .maybeSingle();
 
   if (error) {
     console.warn(
-      `[analysis] no se pudieron leer los competidores de ${companyId} (¿falta docs/migracion-competidores.sql?): ${error.message}`,
+      `[analysis] no se pudo leer lo declarado por ${companyId} (¿falta docs/migracion-formulario.sql?): ${error.message}`,
     );
-    return [];
+    return { competidores: [], perfil: null };
   }
 
-  return sanitizarCompetidores((data as { competidores?: unknown } | null)?.competidores as
-    | unknown[]
-    | null
-    | undefined);
+  const fila = data as { competidores?: unknown[] | null; perfil?: unknown } | null;
+  return { competidores: sanitizarCompetidores(fila?.competidores), perfil: leerPerfil(fila?.perfil) };
 }
 
 export type Interpretacion =

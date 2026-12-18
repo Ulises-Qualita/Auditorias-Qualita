@@ -1,7 +1,35 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { sanitizarCompetidores } from "@/lib/diagnostico/validacion";
+import {
+  CIERRE,
+  EQUIPO,
+  FACTURACION,
+  INVERSION,
+  OTRA_PROVINCIA,
+  PROVINCIAS,
+  provinciaDe,
+  ROLES,
+  VENDE,
+  ZONAS,
+  type Perfil,
+} from "@/lib/diagnostico/perfil";
+import {
+  errorDeSitio,
+  esRedValida,
+  esWhatsappValido,
+  LARGOS,
+  normalizarRed,
+  sanitizarCompetidores,
+} from "@/lib/diagnostico/validacion";
 import { diagnosticRequested, inngest } from "@/lib/inngest/client";
+import {
+  esDeOtroSitio,
+  ipDe,
+  leerJsonConTope,
+  verificarCaptcha,
+} from "@/lib/seguridad/formulario";
+import { avisarEquipo } from "@/lib/email/pagos";
+import { liberarPago, usarPago } from "@/lib/pagos/pagos";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 // La secret key de Supabase no corre en edge.
@@ -13,41 +41,59 @@ export const maxDuration = 60;
 
 /** String obligatorio con UN solo mensaje: zod distingue "no vino el campo"
  *  (error de tipo) de "vino vacío" (error de longitud), y al usuario le da lo
- *  mismo. Sin esto, el campo ausente devuelve "expected string, received
- *  undefined", que no se puede mostrar. */
-const obligatorio = (mensaje: string) => z.string({ error: mensaje }).trim().min(1, mensaje);
+ *  mismo. Los caracteres de control se sacan: este texto llega al análisis. */
+const texto = (mensaje: string, max: number) =>
+  z
+    .string({ error: mensaje })
+    .max(max, "Uno de los datos es demasiado largo")
+    .transform((v) => v.replace(/\p{Cc}+/gu, " ").trim())
+    .pipe(z.string().min(1, mensaje));
 
-// Validación de lo que manda el form (paso 1 + contacto del paso 2)
-const schema = z.object({
-  // Campo trampa del form: invisible para humanos. Lo aceptamos para que no
-  // rompa la validación, pero se descarta antes (ver checkHoneypot) y NUNCA
-  // se guarda en la base.
-  company_website_url: z.string().optional(),
-  // Todos obligatorios (2026-09-15): el sitio porque sin él el análisis no
-  // tiene qué mirar, y rubro/localidad/tipo de cliente porque son el contexto
-  // con el que se interpretan los hechos. `province` guarda la localidad junto
-  // a su provincia ("Bahía Blanca, Buenos Aires"); la columna conserva el
-  // nombre viejo para no migrar los diagnósticos ya emitidos.
-  name: obligatorio("Falta el nombre de la empresa"),
-  website: obligatorio("Falta el sitio web").url("El sitio no es una URL válida"),
-  industry: obligatorio("Falta el rubro"),
-  province: obligatorio("Falta la localidad"),
-  client_type: z.enum(["mayorista", "minorista", "ambos"], {
-    error: "Falta a quién le vende",
-  }),
-  contact_name: obligatorio("Falta tu nombre"),
-  contact_email: obligatorio("Falta tu email").toLowerCase().email("El email no es válido"),
-  // Sitios de competidores que declara la empresa (opcional, hasta 3). Acá
-  // solo acotamos la forma; la normalización del sitio, los vacíos, los
-  // repetidos y el recorte a 3 los resuelve sanitizarCompetidores, el mismo
-  // criterio que usa el form. Un campo opcional no debería devolver 400 por mandar uno de
-  // más, así que se recorta en vez de rechazar; el techo de 20 está para que
-  // un payload absurdo no llegue a la base.
-  competidores: z
-    .array(z.string().max(160, "Ese competidor es demasiado largo"))
-    .max(20, "Demasiados competidores")
-    .optional(),
-});
+/** Lo que manda el form. Las opciones y los criterios finos son los mismos que
+ *  usa la pantalla (lib/diagnostico/perfil.ts y validacion.ts). */
+const schema = z
+  .object({
+    name: texto("Falta el nombre de la empresa", LARGOS.name),
+    website: texto("Falta el sitio web", LARGOS.website).superRefine((v, ctx) => {
+      const error = /^https?:\/\//i.test(v) ? errorDeSitio(v) : "El sitio no es una URL válida";
+      if (error) ctx.addIssue({ code: "custom", message: error });
+    }),
+    red: z
+      .string()
+      .max(LARGOS.red)
+      .refine(esRedValida, "La red social no es válida")
+      .transform(normalizarRed)
+      .optional(),
+    vende: z.enum(VENDE, { error: "Falta qué venden" }),
+    zona: z.enum(ZONAS, { error: "Falta en qué zona venden" }),
+    provincia: z.enum(PROVINCIAS, { error: "Falta la provincia" }).optional(),
+    facturacion: z.enum(FACTURACION, { error: "Falta la facturación aproximada" }),
+    equipo: z.enum(EQUIPO, { error: "Falta el equipo comercial" }),
+    cierre: z.enum(CIERRE, { error: "Falta cuánto tarda una venta" }),
+    inversion: z.enum(INVERSION, { error: "Falta la inversión en marketing" }),
+    rol: z.enum(ROLES, { error: "Falta tu rol" }),
+    contact_name: texto("Falta tu nombre", LARGOS.contact_name),
+    contact_email: texto("Falta tu email", LARGOS.contact_email).pipe(
+      z.string().toLowerCase().email("El email no es válido"),
+    ),
+    whatsapp: z
+      .string()
+      .max(LARGOS.whatsapp, "El WhatsApp no es válido")
+      .refine(esWhatsappValido, "El WhatsApp no es válido")
+      .optional(),
+    // Opcional. Acá solo se acota la forma; los vacíos, los repetidos y el
+    // recorte a 3 los resuelve sanitizarCompetidores.
+    competidores: z
+      .array(z.string().max(LARGOS.competidor, "Ese competidor es demasiado largo"))
+      .max(20, "Demasiados competidores")
+      .optional(),
+    captcha: z.string().max(2048).optional(),
+    // El código del pago (lib/pagos): sin uno acreditado y sin usar no hay alta.
+    codigo: z.uuid({ error: "Falta el pago de la auditoría" }),
+  })
+  .refine((d) => d.zona !== OTRA_PROVINCIA || d.provincia, { message: "Falta la provincia" });
+
+const rechazo = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 /** El honeypot con cualquier contenido delata a un bot. Se chequea sobre el
  *  body crudo porque corre antes del zod. */
@@ -58,13 +104,11 @@ function esBot(body: unknown): boolean {
 }
 
 export async function POST(req: Request) {
-  // 1. Parseo + validación
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json({ error: "Body inválido" }, { status: 400 });
-  }
+  // 1. Origen, tamaño y parseo
+  if (esDeOtroSitio(req)) return rechazo("Pedido no permitido", 403);
+  const leido = await leerJsonConTope(req);
+  if (!leido.ok) return rechazo(leido.error, leido.status);
+  const body = leido.body;
 
   // 1.b Honeypot. Un humano no ve ni alcanza ese campo, así que si viene con
   //     algo es un bot: cortamos antes de validar y de tocar la base. Devolvemos
@@ -87,19 +131,48 @@ export async function POST(req: Request) {
   const data = parsed.data;
   const competidores = sanitizarCompetidores(data.competidores);
 
+  // 1.c Anti-bot
+  const captcha = await verificarCaptcha(data.captcha, ipDe(req));
+  if (captcha === "rechazado") {
+    return rechazo("No pudimos confirmar que seas una persona. Probá de nuevo.", 403);
+  }
+  if (captcha === "sin_respuesta") {
+    return rechazo("No pudimos hacer la verificación de seguridad. Probá en un momento.", 503);
+  }
+
   const supabase = createAdminClient();
 
-  // 2. Crear la empresa. El índice único por email hace el control real.
+  // 1.d El pago. Se toma antes de crear nada y, si el alta falla, se libera.
+  const pago = await usarPago(supabase, data.codigo);
+  if (!pago.ok) {
+    if (pago.motivo === "usado") return rechazo("Este pago ya se usó para una auditoría.", 409);
+    if (pago.motivo === "sin_pago") return rechazo("No encontramos el pago de esta auditoría.", 402);
+    return rechazo("No pudimos procesar el envío. Probá en un momento.", 503);
+  }
+
+  const perfil: Perfil = {
+    red: data.red || null,
+    zona: data.zona === OTRA_PROVINCIA ? data.provincia! : data.zona,
+    facturacion: data.facturacion,
+    equipo: data.equipo,
+    cierre: data.cierre,
+    inversion: data.inversion,
+  };
+
+  // 2. Crear la empresa.
   const { data: company, error: companyError } = await supabase
     .from("companies")
     .insert({
       name: data.name,
       website: data.website,
-      industry: data.industry,
-      province: data.province,
-      client_type: data.client_type,
+      // El form ya no pide rubro: qué venden ocupa su lugar en la consola.
+      industry: data.vende,
+      province: provinciaDe(data.zona, data.provincia),
+      perfil,
       contact_name: data.contact_name,
       contact_email: data.contact_email,
+      contact_whatsapp: data.whatsapp?.trim() || null,
+      contact_rol: data.rol,
       // null y no [] cuando no cargaron ninguno: acá "no los declararon" y "no
       // tiene" son lo mismo, y null es lo que ya devuelven las filas viejas.
       competidores: competidores.length > 0 ? competidores : null,
@@ -108,13 +181,7 @@ export async function POST(req: Request) {
     .single();
 
   if (companyError) {
-    // 23505 = violación de índice único => ese email ya tiene diagnóstico
-    if (companyError.code === "23505") {
-      return NextResponse.json(
-        { error: "Este email ya generó un diagnóstico." },
-        { status: 409 }
-      );
-    }
+    await liberarPago(supabase, pago.id);
     return NextResponse.json({ error: "No se pudo crear la empresa" }, { status: 500 });
   }
 
@@ -126,14 +193,21 @@ export async function POST(req: Request) {
     .single();
 
   if (diagError) {
-    // Sin esto la empresa queda huérfana y su email, tomado por el índice
-    // único: el reintento del form chocaba con un 409 para siempre.
+    // Sin esto la empresa queda huérfana y el pago, gastado en nada.
     const { error: borrarError } = await supabase.from("companies").delete().eq("id", company.id);
     if (borrarError) {
       console.error(`[diagnostics] empresa ${company.id} quedó sin diagnóstico:`, borrarError.message);
     }
+    await liberarPago(supabase, pago.id);
     return NextResponse.json({ error: "No se pudo crear el diagnóstico" }, { status: 500 });
   }
+
+  // El vínculo permite reintentar solo si falla y volver a entrar con el link.
+  const { error: errorVinculo } = await supabase
+    .from("pagos")
+    .update({ diagnostic_id: diagnostic.id })
+    .eq("id", pago.id);
+  if (errorVinculo) console.error(`[pagos] ${pago.id} sin vincular a ${diagnostic.id}: ${errorVinculo.message}`);
 
   // 4. Token público para ver el informe sin login
   const { data: share } = await supabase
@@ -146,10 +220,9 @@ export async function POST(req: Request) {
   //    de este request y con reintentos (ver lib/inngest/functions.ts). El
   //    submit contesta al toque y la pantalla de analizando sigue el avance
   //    con /api/diagnostics/[id]/status, igual que antes.
-  //    Si el envío del evento falla igual devolvemos 201: la empresa ya está
-  //    creada y el índice único por email haría que un reintento del form
-  //    choque con un 409. El diagnóstico queda en 'pending' y se puede volver
-  //    a disparar desde la consola; el log es la señal de que hay que hacerlo.
+  //    Si el evento no sale igual devolvemos 201: la empresa ya está creada y
+  //    el pago usado. El diagnóstico queda en 'pending' y se avisa al equipo
+  //    para que lo dispare desde la consola.
   const diagnosticId = diagnostic.id;
   try {
     await inngest.send(diagnosticRequested.create({ diagnosticId }));
@@ -158,6 +231,12 @@ export async function POST(req: Request) {
       `[diagnostics] no se pudo encolar el análisis de ${diagnosticId}: queda en pending`,
       error,
     );
+    await avisarEquipo(
+      `No arrancó la auditoría de ${data.name}`,
+      ["El cliente pagó y completó los datos, pero el análisis no se pudo poner en marcha.", "Abrilo en la consola y volvé a lanzarlo."],
+      `sin-arrancar-${diagnosticId}`,
+      `/app/diagnosticos/${diagnosticId}`,
+    ).catch((e) => console.error("[email] aviso:", e instanceof Error ? e.message : e));
   }
 
   return NextResponse.json(

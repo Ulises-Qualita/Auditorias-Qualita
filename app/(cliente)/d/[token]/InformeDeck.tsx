@@ -205,7 +205,6 @@ export function Informe({
         competidores={competidores.map((c) => c.nombre)}
         fuente={lineaDeFuentes(fecha, results)}
         score={informe.score_general}
-        preliminar={informe.status === "preliminary"}
       />
       {laminas
         .filter((lamina) => lamina !== null)

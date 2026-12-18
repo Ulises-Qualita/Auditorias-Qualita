@@ -23,7 +23,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 const ENDPOINT = "https://api.resend.com/emails";
 /** El remitente (auditorias@) es una cuenta sin casilla: no puede recibir. */
-const RESPONDER_A = "matias@qualita.studio";
+export const RESPONDER_A = "matias@qualita.studio";
 
 export type ResultadoMail =
   | { enviado: true; id: string | null }
@@ -44,7 +44,7 @@ export function configuracionFaltante(): string[] {
   ].filter((v): v is string => Boolean(v));
 }
 
-function configuracion() {
+export function configuracion() {
   return {
     apiKey: process.env.RESEND_API_KEY?.trim() ?? "",
     remitente: process.env.EMAIL_FROM?.trim() ?? "",
@@ -106,7 +106,7 @@ export async function enviarMailDePrueba(
 
 /** La llamada a Resend. Tira ErrorMailTransitorio ante red caída, 429 o 5xx;
  *  cualquier otro rechazo vuelve como `enviado: false` con el motivo. */
-async function mandar(
+export async function mandar(
   para: string,
   contenido: { asunto: string; html: string; texto: string },
   idempotencia: string,
@@ -256,7 +256,7 @@ function primerNombre(nombre: string | null): string | null {
   return primero ? primero : null;
 }
 
-function escapar(texto: string): string {
+export function escapar(texto: string): string {
   return texto
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")

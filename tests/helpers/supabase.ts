@@ -37,5 +37,6 @@ export function supabaseFalso(porTabla: Record<string, Resultado | (() => Result
   return {
     llamadas,
     from: vi.fn((tabla: string) => cadena(tabla)),
+    rpc: vi.fn(async (): Promise<{ data: unknown; error: unknown }> => ({ data: null, error: null })),
   };
 }
