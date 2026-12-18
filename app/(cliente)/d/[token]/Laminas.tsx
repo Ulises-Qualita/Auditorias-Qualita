@@ -16,6 +16,7 @@ import {
   GrillaPaginas,
   leerDestinos,
   MapaDeCuentas,
+  otroNumeroEnTodas,
   quienesOcupan,
   ResultadoGoogle,
   QuienRecibe,
@@ -215,8 +216,11 @@ function Barras({
                       s.fill,
                       barra.destacada ? colorDestacado : colorBase,
                     )}
+                    // Todas las barras se miden sobre el mismo ancho, que deja
+                    // lugar a la cifra: así la más larga no empuja su número
+                    // fuera de la lámina y las proporciones no se tuercen.
                     style={{
-                      width: `calc(${ancho}% - ${ancho > 80 ? 4 : 0}em)`,
+                      width: `calc((100% - 6.5em) * ${(ancho / 100).toFixed(4)})`,
                     }}
                   />
                 )}
@@ -517,6 +521,7 @@ export function Titulos({
       kicker="Sitio web · Cómo aparece en Google"
       titulo={bloque.titulo}
       sub={bloque.bajada}
+      arriba
       conclusion={bloque.conclusion}
     >
       <div className={s.cmp}>
@@ -560,7 +565,15 @@ export function Home({
       titulo={bloque.titulo}
       conclusion={bloque.conclusion}
     >
-      <div className={bloque.escondido ? s.two : s.uno}>
+      {/* Con uno o dos datos escondidos, ese panel se angosta: a mitad de
+          lámina quedaba casi vacío al lado de una lista larga. */}
+      <div
+        className={
+          bloque.escondido
+            ? cx(s.two, bloque.escondido.datos.length <= 2 && s.twoAngosta)
+            : s.uno
+        }
+      >
         <div className={s.panel}>
           <h3>Lo que ve quien entra</h3>
           <Viñetas items={bloque.ve_quien_entra} />
@@ -574,7 +587,12 @@ export function Home({
         {bloque.escondido && (
           <div className={s.panel}>
             <h3>Lo que solo está en {bloque.escondido.donde}</h3>
-            <div className={s.minigrid}>
+            <div
+              className={cx(
+                s.minigrid,
+                bloque.escondido.datos.length <= 2 && s.minigridUna,
+              )}
+            >
               {bloque.escondido.datos.map((dato, i) => (
                 <div key={i}>
                   <div className={s.miniN}>{dato.dato}</div>
@@ -714,6 +732,7 @@ export function Consultas({ empresa, pg, filas }: Comun & { filas: ConsultasInfo
       <QuienRecibe filas={filas} empresa={empresa} />
       <div className={s.note}>
         Comparamos el WhatsApp de cada página con el del sitio principal de {empresa} y con el que publica {terceros} en su propia web.
+        {otroNumeroEnTodas(filas) && " Cada página muestra además otro número que no pudimos identificar: queda a validar."}
       </div>
     </Lamina>
   );
@@ -815,6 +834,7 @@ export function Organico({ empresa, pg, seo }: Comun & { seo: Seo }) {
       pg={pg}
       kicker="Google orgánico"
       titulo={seo.titulo}
+      arriba
       conclusion={seo.conclusion}
     >
       <div className={s.orgDos}>
@@ -983,7 +1003,7 @@ export function MetaAds({ empresa, pg, pauta, noVistos }: Comun & ConPauta) {
           )}
           {pauta.explicacion && (
             <div
-              className={cx(s.infobox, s.infoboxDk)}
+              className={s.explica}
               style={destinos.length === 0 ? { marginTop: 0 } : undefined}
             >
               <h3>{pauta.explicacion.titulo}</h3>
@@ -1193,9 +1213,9 @@ export function Medicion({
             <div className={cx(s.ct, s.ctMg)}>Qué cuentas comparten sus sitios</div>
             <MapaDeCuentas sitios={sitios} />
             <div className={s.note}>
-              Cada columna es una cuenta distinta; una columna llena está en todos
-              los sitios. Cuenta lo detectado en las páginas leídas: puede haber
-              más. De quién es cada una se valida con accesos.
+              Cuántas cuentas distintas encontramos en cada sitio. Si una misma
+              cuenta está en todos, se pueden comparar; si no, cada sitio mide por
+              su lado. Cuenta lo detectado en las páginas leídas: puede haber más.
             </div>
           </div>
           <div>
@@ -1213,8 +1233,10 @@ export function Medicion({
                   </tr>
                 </thead>
                 <tbody>
-                  {columnas.map((columna) => (
-                    <tr key={columna.nombre}>
+                  {/* La primera es la de la empresa (InformeDeck): va destacada
+                      como en el mapa del sector. */}
+                  {columnas.map((columna, i) => (
+                    <tr key={columna.nombre} className={i === 0 ? s.filaPropia : undefined}>
                       <td>{columna.nombre}</td>
                       {FILAS_MEDICION.map(([fila]) => (
                         <CeldaMedicion celda={columna.celdas[fila]} key={fila} />
@@ -1288,6 +1310,7 @@ export function Sector({
       pg={pg}
       kicker="Mapa del sector"
       titulo={bloque.titulo}
+      arriba
       conclusion={bloque.conclusion}
     >
       <div className={s.tablaScroll}>

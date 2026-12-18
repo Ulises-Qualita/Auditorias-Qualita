@@ -34,21 +34,22 @@ export function ResultadoGoogle({
 
 /* ---------------- Qué cuentas comparten los sitios ---------------- */
 
+/** [clave, rótulo, singular, plural, femenino] */
 const GRUPOS = [
-  ["analytics", "cuenta de Analytics", "cuentas de Analytics", "ninguna común a todos"],
-  ["pixeles", "píxel de Meta", "píxeles de Meta", "ninguno común a todos"],
-  ["googleAds", "cuenta de Google Ads", "cuentas de Google Ads", "ninguna común a todos"],
-  ["whatsapp", "WhatsApp", "WhatsApp", "ninguno común a todos"],
+  ["analytics", "Analytics", "cuenta", "cuentas", true],
+  ["pixeles", "Píxel de Meta", "píxel", "píxeles", false],
+  ["googleAds", "Google Ads", "cuenta", "cuentas", true],
+  ["whatsapp", "WhatsApp", "número", "números", false],
 ] as const;
 
-/** Columnas que se dibujan por grupo: con más, los puntos no entran. */
-const MAX_COLUMNAS = 8;
-
-/** Una fila por sitio, una columna por cuenta distinta. Una columna llena es
- *  una cuenta que está en todos los sitios: esa es la que permite comparar. */
+/** Una fila por sitio, una columna por herramienta: cuántas cuentas distintas
+ *  tiene cada sitio. La última fila contesta la pregunta de la lámina: si hay
+ *  UNA cuenta que esté en todos, que es la que permite comparar los sitios.
+ *  (Reemplaza al mapa de puntos, que no se entendía.) */
 export function MapaDeCuentas({ sitios }: { sitios: SitiosInforme }) {
   const { filas, cuentas } = sitios;
-  const grupos = GRUPOS.map(([clave, uno, varios, ninguna]) => {
+  const n = filas.length;
+  const grupos = GRUPOS.map(([clave, rotulo, uno, varios, femenino]) => {
     const columnas = cuentas[clave];
     const comunes = columnas.filter((c) => c.every(Boolean)).length;
     // "Ninguna es común" solo se afirma si en todos los sitios se detectó algo;
@@ -59,26 +60,33 @@ export function MapaDeCuentas({ sitios }: { sitios: SitiosInforme }) {
         : clave === "pixeles"
           ? sitios.pixelesSeparados
           : filas.every((_, i) => columnas.some((c) => c[i]));
+    const unidad = (k: number) => (k === 1 ? uno : varios);
     return {
       clave,
-      columnas: columnas.slice(0, MAX_COLUMNAS),
-      cuantas: columnas.length,
-      rotulo: columnas.length === 1 ? uno : varios,
-      lectura: comunes > 0 ? `${comunes} en todos` : separadas ? ninguna : "",
-      comun: comunes > 0,
+      rotulo,
+      total: `${columnas.length} ${unidad(columnas.length)} en total`,
+      porSitio: filas.map((_, i) => columnas.filter((c) => c[i]).length),
+      unidad,
+      nada: femenino ? "ninguna" : "ninguno",
+      comun:
+        comunes > 0
+          ? { si: true, texto: `Sí, ${comunes === 1 ? (femenino ? "una" : "uno") : comunes}` }
+          : separadas
+            ? { si: false, texto: `No, ${femenino ? "ninguna" : "ninguno"}` }
+            : null,
     };
-  }).filter((g) => g.columnas.length > 0);
+  }).filter((g) => g.porSitio.some((k) => k > 0));
 
   return (
     <div className={s.tablaScroll}>
-      <table className={s.mapa}>
+      <table className={s.cuentas}>
         <thead>
           <tr>
             <th />
             {grupos.map((g) => (
-              <th key={g.clave} colSpan={g.columnas.length} scope="colgroup" className={s.mapaGrupo}>
-                <span className={s.mapaNumero}>{g.cuantas}</span>
+              <th key={g.clave} scope="col">
                 {g.rotulo}
+                <small>{g.total}</small>
               </th>
             ))}
           </tr>
@@ -87,30 +95,26 @@ export function MapaDeCuentas({ sitios }: { sitios: SitiosInforme }) {
           {filas.map((fila, i) => (
             <tr key={fila.dominio}>
               <th scope="row">{fila.dominio}</th>
-              {grupos.map((g) =>
-                g.columnas.map((columna, j) => (
-                  <td
-                    key={`${g.clave}-${j}`}
-                    className={`${j === 0 ? s.mapaInicio : ""} ${columna.every(Boolean) ? s.mapaLinea : ""}`}
-                  >
-                    <span
-                      className={`${s.punto} ${columna[i] ? (columna.every(Boolean) ? s.puntoComun : s.puntoSi) : ""}`}
-                      title={`${columna[i] ? "Detectado" : "No detectado"} en ${fila.dominio}`}
-                      role="img"
-                      aria-label={columna[i] ? "detectado" : "no detectado"}
-                    />
+              {grupos.map((g) => {
+                const k = g.porSitio[i];
+                return (
+                  <td key={g.clave} className={k === 0 ? s.cuentasNada : undefined}>
+                    {k === 0 ? g.nada : `${k} ${g.unidad(k)}`}
                   </td>
-                )),
-              )}
+                );
+              })}
             </tr>
           ))}
         </tbody>
         <tfoot>
           <tr>
-            <td />
+            <th scope="row">¿La misma en los {n} sitios?</th>
             {grupos.map((g) => (
-              <td key={g.clave} colSpan={g.columnas.length} className={g.comun ? s.mapaComun : undefined}>
-                {g.lectura}
+              <td
+                key={g.clave}
+                className={g.comun ? (g.comun.si ? s.cuentasSi : s.cuentasNo) : s.cuentasNada}
+              >
+                {g.comun?.texto ?? "a validar"}
               </td>
             ))}
           </tr>
@@ -198,8 +202,16 @@ export function SobreLaMarca({ marca, empresa }: { marca: MarcaInforme; empresa:
 
 /* ---------------- Quién recibe la consulta ---------------- */
 
+/** Si TODAS las páginas con un dueño identificado tienen además otro número
+ *  sin identificar: entonces se dice una vez en la nota y no en cada fila. */
+export function otroNumeroEnTodas(filas: ConsultasInforme): boolean {
+  const identificadas = filas.filter((f) => f.empresa || f.tercero);
+  return identificadas.length > 1 && identificadas.every((f) => f.sinIdentificar);
+}
+
 export function QuienRecibe({ filas, empresa }: { filas: ConsultasInforme; empresa: string }) {
   const sitios = [...new Set(filas.map((f) => f.sitio))];
+  const otroPorFila = !otroNumeroEnTodas(filas);
   return (
     <div className={s.recibe}>
       <div className={s.recibeCab} aria-hidden="true">
@@ -221,7 +233,9 @@ export function QuienRecibe({ filas, empresa }: { filas: ConsultasInforme; empre
                 <i aria-hidden="true" />
                 <span>
                   {[f.empresa ? empresa : null, f.tercero].filter(Boolean).join(" y ") || "a validar"}
-                  {f.sinIdentificar && (f.empresa || f.tercero) && <small>y otro número, a validar</small>}
+                  {otroPorFila && f.sinIdentificar && (f.empresa || f.tercero) && (
+                    <small>y otro número, a validar</small>
+                  )}
                 </span>
               </div>
             ))}
