@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { PRECIO_TEXTO } from "@/lib/pagos/precio";
 import { Auras } from "./_components/Auras";
+import { CtaAuditoria } from "./_components/CtaAuditoria";
 
 /** Landing de la vista empresa. Versión corta a propósito: hero, tres pasos y
  *  el cierre. Todo lo que promete es lo que el diagnóstico realmente hace hoy
@@ -31,12 +31,9 @@ export default function Landing() {
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <Link
-              href="/pagar"
-              className="inline-flex items-center gap-2 rounded-full bg-[image:var(--grad)] px-7 py-3.5 text-[0.95rem] font-semibold text-white shadow-[0_6px_18px_rgba(181,12,197,.32)] transition hover:-translate-y-px"
-            >
+            <CtaAuditoria className="inline-flex items-center gap-2 rounded-full bg-[image:var(--grad)] px-7 py-3.5 text-[0.95rem] font-semibold text-white shadow-[0_6px_18px_rgba(181,12,197,.32)] transition hover:-translate-y-px">
               Pedir mi auditoría <Flecha />
-            </Link>
+            </CtaAuditoria>
           </div>
 
           <p className="mt-5 text-[0.82rem] text-white/45">
@@ -88,12 +85,9 @@ export default function Landing() {
             <p className="mt-3 max-w-[46ch] text-white/70">
               Un pago único de {PRECIO_TEXTO}. Lo que hagas con el informe, lo decidís vos.
             </p>
-            <Link
-              href="/pagar"
-              className="mt-7 inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-[0.95rem] font-semibold text-navy transition hover:-translate-y-px"
-            >
+            <CtaAuditoria className="mt-7 inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-[0.95rem] font-semibold text-navy transition hover:-translate-y-px">
               Pedir mi auditoría <Flecha />
-            </Link>
+            </CtaAuditoria>
           </div>
         </div>
       </section>
