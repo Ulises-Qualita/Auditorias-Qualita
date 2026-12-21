@@ -2,6 +2,7 @@ import "server-only";
 
 import { nivelDeScore } from "@/lib/diagnostico/results";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { comoSeEscribe } from "@/lib/diagnostico/nombre";
 
 /** El mail "tu diagnóstico está listo", con el link a /d/[token].
  *
@@ -167,7 +168,7 @@ async function cargarDatos(diagnosticId: string): Promise<DatosMail | { motivo: 
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from("diagnostics")
-    .select("status, score_general, companies(name, contact_name, contact_email), share_tokens(token)")
+    .select("status, score_general, titulo:results->facts->seo->>title, companies(name, contact_name, contact_email), share_tokens(token)")
     .eq("id", diagnosticId)
     .maybeSingle();
 
@@ -190,7 +191,7 @@ async function cargarDatos(diagnosticId: string): Promise<DatosMail | { motivo: 
   return {
     email: empresa.contact_email,
     contacto: empresa.contact_name ?? null,
-    empresa: empresa.name,
+    empresa: comoSeEscribe(empresa.name, [data.titulo]),
     token: share.token,
     score: data.score_general,
   };

@@ -136,6 +136,9 @@ const ranking = z.object({
    *  o la marca que vende), "b" = la que todavía no captura (zona, uso, tipo
    *  de proveedor). Los títulos de las dos columnas están en `seo`. */
   grupo: z.enum(["a", "b"]).nullish(),
+  /** Nombra a la empresa o a algo con marca suya (una obra, un producto). Se
+   *  muestra pero no puntúa: quien la busca así ya la conoce. */
+  de_marca: z.boolean().nullish(),
   fuentes,
 });
 
@@ -544,7 +547,8 @@ const sector = z.object({
   propio: celdasSector,
   urgencia: texto(300),
   oportunidad: texto(300),
-  conclusion,
+  /** Hasta analysis-2.9.0. Urgencia y oportunidad ya son el cierre. */
+  conclusion: conclusion.nullish(),
 });
 
 /** Un canal del score que sale de la búsqueda. madurez null = no se pudo
@@ -564,25 +568,28 @@ const scoreCanales = z.object({
   google_ads: canalScoreExterno,
   meta_ads: canalScoreExterno,
   medicion: z.object({ detalle: texto(115) }),
-  conclusion,
+  /** Hasta analysis-2.9.0: repetía la tesis. */
+  conclusion: conclusion.nullish(),
 });
 
-/** Lámina "Síntesis": tres columnas. */
+/** Lámina "Síntesis": tres líneas, una por lista. Hasta analysis-2.9.0 eran
+ *  hasta 4 viñetas cada una más una conclusión, y se pisaban con el método. */
 const sintesis = z.object({
   titulo,
-  tiene: z.array(texto(90)).min(1).max(4),
-  falta: z.array(texto(90)).min(1).max(4),
+  tiene: z.array(texto(140)).min(1).max(4),
+  falta: z.array(texto(140)).min(1).max(4),
   oportunidad: z.array(texto(145)).min(1).max(4),
-  conclusion,
+  conclusion: conclusion.nullish(),
 });
 
 /** Las conclusiones de las láminas con título fijo, y lo que queda a validar
  *  con el cliente en la nota de método. */
 const conclusiones = z.object({
-  alcance: conclusion,
-  punto_de_partida: conclusion,
+  /* Hasta analysis-2.9.0. Volvían a decir la tesis: ya no se piden ni se ven. */
+  alcance: conclusion.nullish(),
+  punto_de_partida: conclusion.nullish(),
+  nota_metodo: conclusion.nullish(),
   metodo: conclusion,
-  nota_metodo: conclusion,
   /** Lo que queda por validar con accesos del cliente, en un párrafo. */
   a_validar: texto(430),
 });

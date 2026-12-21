@@ -20,6 +20,8 @@ export function pedidoDeRevision(
   busquedasRestantes: number,
   /** Si el código vio anuncios de la empresa en cada canal. */
   pautaPropia: { google: boolean; meta: boolean } = { google: false, meta: false },
+  /** Los datos que aparecen fuera de su lámina (repeticiones.ts). */
+  repetidos: Array<{ que: string; campos: string[] }> = [],
 ): string | null {
   const competidores = output.mapa_sector ?? [];
   const puedeBuscar = busquedasRestantes > 0;
@@ -62,14 +64,27 @@ export function pedidoDeRevision(
     pendientes.push("facts.mercado trae anuncios de la empresa en Meta y falta el bloque meta_ads: escribilo.");
   }
 
-  if (pendientes.length === 0) return null;
+  const conRepetidos = repetidos.reduce((total, r) => total + r.campos.length, 0) >= REPETIDOS_MINIMO;
+  if (pendientes.length === 0 && !conRepetidos) return null;
   return [
-    "El JSON está bien, pero quedó trabajo pendiente que tenés presupuesto para hacer:",
+    "El JSON está bien, pero antes de cerrar falta esto:",
     ...pendientes.map((texto) => `- ${texto}`),
-    "Hacelo ahora. Si la home de un competidor enlaza una página de contacto con formulario, leé una para la lámina de captación.",
+    ...(pendientes.length > 0
+      ? ["Hacelo ahora. Si la home de un competidor enlaza una página de contacto con formulario, leé una para la lámina de captación."]
+      : []),
+    ...(repetidos.length > 0
+      ? [
+          "Hay datos que ya se explican en su lámina y se repiten en otras. En cada campo de la lista, reescribí SOLO los textos que los repiten: que digan algo propio de esa lámina, o acortalos. Lo demás de ese campo va igual. No hace falta buscar ni leer nada para esto:",
+          ...repetidos.map(({ que, campos }) => `- ${que}: sobra en ${campos.join(", ")}.`),
+        ]
+      : []),
     'Después devolvé un JSON con SOLO los campos de primer nivel que cambian, cada uno completo (por ejemplo "mapa_sector", "descartes", "sector", "captacion", "google_ads", "meta_ads", "medicion_deck", "redes_ficha", "score_canales"). Lo que no mandes queda como estaba. Valen las mismas reglas y los mismos topes: lo que sigas sin poder ver va "a validar". Solo JSON.',
   ].join("\n");
 }
+
+/** Cuántos campos repetidos justifican otra llamada cuando no hay nada más
+ *  pendiente. Una mención suelta no la vale. */
+const REPETIDOS_MINIMO = 3;
 
 /** Suma a lo ya validado lo que cambió. Si el resultado no cumple el esquema
  *  lo decide quien llama: el original sigue sirviendo. */

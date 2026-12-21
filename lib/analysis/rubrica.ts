@@ -1,7 +1,8 @@
 import type { SiteFacts } from "./collect";
 import type { AnalysisOutput } from "./schema";
 
-/** La nota de "Sitio web" y "Qué ve Google", calculada por código.
+/** La nota de "Sitio web", "Qué ve Google" y, desde analysis-2.10.0, "Google
+ *  orgánico", calculada por código.
  *
  *  Por qué: con la misma home, dos corridas dieron 2 y 5 en los dos canales,
  *  porque toda la rúbrica colgaba de una lectura del modelo ("¿el título dice
@@ -80,9 +81,40 @@ export function puntuarBusqueda(facts: SiteFacts, mensaje: MensajeHome): number 
   return 2 + sumar(diceQueVende(mensaje.title, seo.title), senales >= 3, internasEnOrden);
 }
 
+type Seo = NonNullable<AnalysisOutput["seo"]>;
+
+/** Marca las búsquedas que nombran algo propio, aunque el modelo no lo diga. */
+function marcarPropias(seo: Seo, facts: SiteFacts): Seo {
+  const { nombre, marca } = facts.mercado ?? {};
+  const propios = [nombre, ...(marca?.busquedas ?? []).map((b) => b.termino)]
+    .map((t) => normalizar(t ?? ""))
+    .filter((t) => t.length >= 3);
+  return {
+    ...seo,
+    rankings: seo.rankings.map((r) => ({
+      ...r,
+      de_marca: r.de_marca === true || propios.some((p) => ` ${normalizar(r.keyword)} `.includes(` ${p} `)),
+    })),
+  };
+}
+
+/** La nota de Google orgánico: solo con las búsquedas de categoría, las de
+ *  quien todavía no conoce a la empresa. null = no hubo ninguna concluyente. */
+export function puntuarOrganico(rankings: Seo["rankings"], modelo: number | null): number | null {
+  const claras = rankings.filter((r) => !r.de_marca && r.aparece !== "no_concluyente");
+  if (claras.length === 0) return null;
+  const si = claras.filter((r) => r.aparece === "si");
+  const parte = si.length / claras.length;
+  if (parte === 0) return 1;
+  if (parte < 1 / 3) return 2;
+  if (parte <= 1 / 2 || !si.some((r) => r.grupo === "b")) return 3;
+  // El 5 pide además estar entre los primeros: eso lo leyó el modelo.
+  return parte >= 0.8 && modelo === 5 ? 5 : 4;
+}
+
 const sumar = (...condiciones: boolean[]) => condiciones.filter(Boolean).length;
 
-/** Pone las dos notas, y el estado que les corresponde, sobre lo que devolvió
+/** Pone las notas, y el estado que les corresponde, sobre lo que devolvió
  *  el modelo. Los textos no se tocan. */
 export function aplicarRubrica(output: AnalysisOutput, facts: SiteFacts): AnalysisOutput {
   const poner = (canal: "sitio" | "busqueda", madurez: number | null) => {
@@ -91,8 +123,19 @@ export function aplicarRubrica(output: AnalysisOutput, facts: SiteFacts): Analys
     const estado = madurez >= 4 ? ("activo" as const) : madurez >= 2 ? ("parcial" as const) : ("fallas_criticas" as const);
     return { ...actual, madurez, estado };
   };
+  const seo = output.seo ? marcarPropias(output.seo, facts) : output.seo;
+  const organico = output.score_canales?.google_organico;
   return {
     ...output,
+    ...(seo && organico
+      ? {
+          seo,
+          score_canales: {
+            ...output.score_canales,
+            google_organico: { ...organico, madurez: puntuarOrganico(seo.rankings, organico.madurez) },
+          },
+        }
+      : {}),
     canales: {
       ...output.canales,
       sitio: poner("sitio", puntuarSitio(facts, output.mensaje_home)),

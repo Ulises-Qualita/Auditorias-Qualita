@@ -96,7 +96,8 @@ export type EnlaceRoto = { url: string; desde: string; motivo: string };
 export type DestinoConsulta = {
   url: string;
   dominio: string;
-  /** Muestra un número que también está en el sitio principal. */
+  /** Muestra un número que también está en el sitio principal, como WhatsApp o
+   *  como teléfono. */
   empresa: boolean;
   /** El dominio de otra empresa que publica ese mismo número en su home. */
   tercero: string | null;
@@ -134,6 +135,8 @@ const NO_ES_PAGINA =
 
 type PaginaLeida = {
   pagina: PaginaRecorrida;
+  /** Los números de sus enlaces tel:. */
+  telefonos: string[];
   ids: string[];
   /** Las etiquetas de Google que la página CARGA. Un AW- que solo aparece como
    *  destino de una conversión (`send_to`) no carga nada: no hereda las cuentas
@@ -219,7 +222,7 @@ export async function crawlSite(inicio: string): Promise<Recorrido | null> {
       titulosRepetidos: repetidos(paginas.map((p) => p.titulo)),
     },
     medicion: evaluarFragmentacion(dominios),
-    consultas: await destinosDeConsulta(dominios, externos),
+    consultas: await destinosDeConsulta(dominios, externos, leidas),
   };
 }
 
@@ -272,6 +275,7 @@ export function leerHtml(html: string, base: URL): PaginaLeida {
       formulario: contacto.camposFormulario.map((campo) => campo.nombre).slice(0, 10),
       whatsapp: contacto.whatsappNumeros,
     },
+    telefonos: contacto.telefonos.map((t) => t.replace(/\D/g, "")),
     // En 30 páginas cualquier código que empiece con "G-" aparece alguna vez:
     // acá se pide la forma real de una cuenta (8+ caracteres, con algún número).
     ids: tracking.ids.filter((id) => !id.startsWith("G-") || /^G-(?=.*\d)[A-Z0-9]{8,12}$/.test(id)),
@@ -420,9 +424,15 @@ async function armarDominios(
 
 /** De quién es el WhatsApp de cada página. Que sea de otra empresa solo se dice
  *  con prueba: el mismo número publicado en la home de esa empresa. */
-async function destinosDeConsulta(dominios: DominioRecorrido[], externos: Externo[]): Promise<DestinoConsulta[]> {
+async function destinosDeConsulta(
+  dominios: DominioRecorrido[],
+  externos: Externo[],
+  principal: PaginaLeida[],
+): Promise<DestinoConsulta[]> {
   const propios = new Set(dominios.filter((d) => d.relacion !== "solo_enlazado").map((d) => d.dominio));
-  const deLaEmpresa = new Set(dominios[0].whatsapp.map(numeroCanonico));
+  // También los que publica como teléfono: en ABV el de ventas está en su sitio
+  // con tel: y en los de las obras como WhatsApp, y salía "sin identificar".
+  const deLaEmpresa = new Set([...dominios[0].whatsapp, ...principal.flatMap((l) => l.telefonos)].map(numeroCanonico));
   const sitios = externos.filter((e) => dominios.some((d) => d.dominio === e.host && d.relacion === "mismo_sistema"));
   const ajenos = (l: PaginaLeida) => l.pagina.whatsapp.map(numeroCanonico).filter((n) => !deLaEmpresa.has(n));
 

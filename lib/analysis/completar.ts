@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SiteFacts } from "./collect";
 import type { LecturaPagina } from "./lecturas";
+import { esDeOtraLamina } from "./repeticiones";
 import type { AnalysisOutput } from "./schema";
 
 /** Lo que el CÓDIGO completa del informe antes de guardarlo, cuando el modelo
@@ -15,28 +16,27 @@ import type { AnalysisOutput } from "./schema";
 type Activos = AnalysisOutput["activos"];
 type Captacion = AnalysisOutput["captacion"];
 
-/** Cuántas tarjetas tiene la lámina "Punto de partida". La grilla es de 3
- *  columnas: con 5 queda un hueco. */
-const TARJETAS = 6;
+/** La lámina "Punto de partida" es una grilla de 3 columnas: una fila o dos. */
+const POR_FILA = 3;
 
-/** Completa las tarjetas hasta 6 con números verificados de esta corrida.
+/** Saca las tarjetas que repiten otra lámina y completa la fila con números
+ *  verificados de esta corrida.
  *
- *  El modelo elige primero —son sus hallazgos, y suele traer lo de afuera
- *  (reseñas, seguidores, posiciones) que el código no tiene—; esto solo
+ *  El modelo elige primero —son sus hallazgos, y suele traer lo que
+ *  el código no tiene (trayectoria, obras, audiencia)—; esto solo
  *  rellena lo que falte, sin repetir un número que ya esté puesto. */
 export function completarActivos(
   activos: Activos,
   facts: SiteFacts,
-  lecturas: LecturaPagina[],
-  competidores: number,
 ): Activos {
-  const completos = [...activos];
-  for (const candidato of candidatosDeFacts(facts, lecturas, competidores)) {
-    if (completos.length >= TARJETAS) break;
+  const completos = activos.filter((activo) => !esDeOtraLamina(activo));
+  const objetivo = completos.length <= POR_FILA ? POR_FILA : POR_FILA * 2;
+  for (const candidato of candidatosDeFacts(facts)) {
+    if (completos.length >= objetivo) break;
     if (completos.some((activo) => mismoNumero(activo.dato, candidato.dato))) continue;
     completos.push(candidato);
   }
-  return completos.slice(0, TARJETAS);
+  return completos.slice(0, objetivo);
 }
 
 /** "37 páginas" y "37 internas" son la misma tarjeta dicha de dos formas: lo
@@ -46,13 +46,11 @@ function mismoNumero(a: string, b: string): boolean {
   return cifra(a) === cifra(b);
 }
 
-function candidatosDeFacts(
-  facts: SiteFacts,
-  lecturas: LecturaPagina[],
-  competidores: number,
-): Activos {
+/** Solo lo que es un activo de la empresa: cuántos competidores miramos o el
+ *  largo del título no lo son, y la medición tiene su lámina. */
+function candidatosDeFacts(facts: SiteFacts): Activos {
   const candidatos: Activos = [];
-  const { seo, contacto, tracking, pageSpeed } = facts;
+  const { seo, contacto, pageSpeed } = facts;
 
   if (seo && seo.urlsInternasTotal > 0) {
     candidatos.push({
@@ -66,41 +64,10 @@ function candidatosDeFacts(
       etiqueta: "Vías de contacto detectadas en la home: teléfono, mail, WhatsApp y formulario",
     });
   }
-  if (typeof pageSpeed?.performance === "number") {
+  if ((pageSpeed?.performance ?? 0) >= 80) {
     candidatos.push({
-      dato: `${pageSpeed.performance}/100`,
+      dato: `${pageSpeed!.performance}/100`,
       etiqueta: "Rendimiento de la home en celular, medido con PageSpeed de Google",
-    });
-  }
-  if (competidores > 0) {
-    candidatos.push({
-      dato: `${competidores}`,
-      etiqueta: "Competidores del sector relevados para comparar contra ellos, uno por uno",
-    });
-  }
-  const leidas = lecturas.filter((lectura) => lectura.ok).length;
-  if (leidas > 0) {
-    candidatos.push({
-      dato: `${leidas} leídas`,
-      etiqueta: "Páginas del sitio y de la competencia abiertas y revisadas en esta corrida",
-    });
-  }
-  if (tracking) {
-    const puestas = [
-      tracking.ga4,
-      tracking.gtm,
-      tracking.metaPixel,
-      tracking.googleAdsConversion,
-    ].filter(Boolean).length;
-    candidatos.push({
-      dato: `${puestas} de 4`,
-      etiqueta: "Etiquetas de medición detectadas: analítica, Tag Manager, píxel y conversión",
-    });
-  }
-  if (seo?.titleLength) {
-    candidatos.push({
-      dato: `${seo.titleLength} car.`,
-      etiqueta: "Largo del título de la home, lo primero que lee quien la encuentra en Google",
     });
   }
 

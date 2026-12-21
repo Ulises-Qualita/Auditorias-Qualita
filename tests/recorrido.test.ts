@@ -102,6 +102,14 @@ describe("crawlSite", () => {
     expect(JSON.stringify(filas)).not.toMatch(/54\d{6}/);
   });
 
+  it("un número que la empresa publica como teléfono también es suyo", async () => {
+    web.paginas = {
+      "https://acme.com": `${wa("5491100000001")}<a href="tel:+54 9 11 0000-0004">Ventas</a>${ga("G-ACME00001")}${link("https://torre.com/")}`,
+      "https://torre.com": `${wa("541100000004")}${ga("G-ACME00001")}`,
+    };
+    expect((await crawlSite("https://acme.com"))!.consultas).toMatchObject([{ empresa: true, tercero: null, sinIdentificar: 0 }]);
+  });
+
   it("sin prueba de que el número sea de otro, no lo dice ni dibuja la lámina", async () => {
     web.paginas = {
       "https://acme.com": `${wa("5491100000001")}${ga("G-ACME00001")}${link("https://torre.com/")}`,

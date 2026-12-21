@@ -21,7 +21,7 @@ describe("terminosDeMarca", () => {
         sitio("benature.com.ar", "mismo_sistema", "Be Nature - Viví la pausa"),
         sitio("socio.com", "solo_enlazado", "Socio"),
       ]),
-    ).toEqual(["Abv Desarrollos", "Decó Polo", "Be Nature"]);
+    ).toEqual(["ABV Desarrollos", "Decó Polo", "Be Nature"]);
   });
 
   it("si el título no dice la marca usa el dominio, sin repetir y con tope", () => {

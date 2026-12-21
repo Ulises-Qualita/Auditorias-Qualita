@@ -525,6 +525,9 @@ ul.b li::before {
   grid-template-columns: repeat(3, 1fr);
   gap: 3.4em 2.6em;
 }
+.statsDos {
+  grid-template-columns: repeat(2, 1fr);
+}
 .stat {
   padding: 1.5em 0 0;
   border-top: 1px solid rgba(255, 255, 255, 0.2);
@@ -539,6 +542,16 @@ ul.b li::before {
 }
 .statNChico {
   font-size: 2.9em;
+}
+/* Una sola fila: las cifras llenan la lámina. */
+.statsFila .statN {
+  font-size: 6em;
+}
+.statsFila .statNChico {
+  font-size: 4.4em;
+}
+.statsFila .statD {
+  font-size: 1.8em;
 }
 .statD {
   font-size: 1.55em;
@@ -1291,25 +1304,24 @@ ul.b li::before {
 /* L18 síntesis */
 .synth {
   display: grid;
-  grid-template-columns: 1fr 1fr 1.15fr;
-  gap: 1.5em;
-  align-items: stretch;
+  grid-template-columns: 20em 1fr;
+  margin: 0;
 }
-.scard {
-  border-radius: 1.1em;
-  padding: 1.7em 1.9em;
-  background: var(--white);
-  border: 1px solid var(--linea);
+.synth dt,
+.synth dd {
+  margin: 0;
+  padding: 1.15em 0;
+  border-top: 1px solid var(--linea);
+  color: var(--navy);
 }
-.scard h3 {
-  margin: 0 0 0.8em;
+.synth dt {
   font-size: 1.6em;
   font-weight: 700;
-  color: var(--navy);
 }
-.scard ul.b li {
-  font-size: 1.46em;
-  color: var(--navy);
+.synth dd {
+  font-size: 2.1em;
+  padding: 0.8em 0;
+  line-height: 1.35;
 }
 
 /* L19 nota de método */
@@ -1424,22 +1436,6 @@ ul.b li::before {
  * (coral sobre navy) es la empresa, gris es el resto, y coral lo que falta. */
 .uno {
   width: 100%;
-}
-.chipNombre {
-  display: block;
-  font-size: 0.82em;
-  color: var(--muted);
-}
-.chipDato {
-  display: block;
-  font-size: 1.08em;
-  font-weight: 700;
-  margin-top: 0.15em;
-}
-.chipPend {
-  font-weight: 400;
-  font-style: italic;
-  color: var(--muted);
 }
 .serp {
   background: var(--lav);
@@ -1827,6 +1823,13 @@ ul.b li::before {
 
 /* ===== celular y tablet angosta: la lámina crece con su contenido ===== */
 @container (max-width: 760px) {
+  .synth dt {
+    padding-bottom: 0;
+  }
+  .synth dd {
+    border-top: 0;
+    padding-top: 0.2em;
+  }
   .slide {
     font-size: calc(100cqw / 44);
     margin-bottom: 18px;

@@ -59,7 +59,7 @@ export function buildMockOutput(
     // Las láminas de 2.0.0. El mock no busca ni lee páginas: solo arma lo que
     // sale de los facts, y lo demás no se dibuja.
     escena: armarEscena(company, facts),
-    conclusiones: armarConclusiones(company),
+    conclusiones: armarConclusiones(),
     score_canales: armarScoreCanales(canales),
     sintesis: armarSintesis(company, activos, fugasFinales, plan),
     captacion: armarCaptacion(company, facts),
@@ -933,14 +933,9 @@ function armarEscena(company: CompanyForAnalysis, facts: SiteFacts): AnalysisOut
   };
 }
 
-function armarConclusiones(company: CompanyForAnalysis): AnalysisOutput["conclusiones"] {
-  const nombre = acortar(company.name?.trim() || "La empresa", 40);
+function armarConclusiones(): AnalysisOutput["conclusiones"] {
   return {
-    alcance: `Este diagnóstico mira qué pasa en el sitio de ${nombre} y con el dato, que es donde se define si la demanda que llega rinde.`,
-    punto_de_partida: `Esto es lo que ${nombre} ya tiene a favor en el sitio. Lo que sigue muestra qué le pasa a la consulta cuando llega.`,
     metodo: "La publicidad es la última etapa, no la primera: pautar sobre un sitio que no capta ni mide es gastar a ciegas.",
-    nota_metodo:
-      "Cada dato del informe sale del código del sitio o del registro del dominio. Lo que no se pudo verificar quedó marcado.",
     a_validar:
       "A validar con el cliente (accesos de solo lectura): cuentas de Google Ads y Meta, Search Console y cómo se registran hoy las consultas. No se estimaron cifras de inversión, impresiones ni resultados: no son públicas.",
   };
@@ -956,8 +951,6 @@ function armarScoreCanales(canales: Canales): AnalysisOutput["score_canales"] {
     google_ads: sinBusqueda,
     meta_ads: sinBusqueda,
     medicion: { detalle: acortar(canales.medicion.insight, 115) },
-    conclusion:
-      "Esta versión de prueba solo puntúa lo que sale del código del sitio. Los canales externos quedan para la corrida real.",
   };
 }
 
@@ -968,13 +961,12 @@ function armarSintesis(
   plan: AnalysisOutput["plan"],
 ): AnalysisOutput["sintesis"] {
   const nombre = acortar(company.name?.trim() || "La empresa", 40);
-  const tiene = activos.slice(0, 4).map((activo) => acortar(`${activo.dato}: ${activo.etiqueta}`, 90));
+  const tiene = activos.slice(0, 1).map((activo) => acortar(`${activo.dato}: ${activo.etiqueta}`, 140));
   return {
     titulo: acortar(`${nombre} tiene la base. Falta que el sitio reciba y mida la consulta.`, 125),
     tiene: tiene.length > 0 ? tiene : ["Un sitio online para empezar a ordenar."],
-    falta: fugas.slice(0, 4).map((fuga) => acortar(fuga.titulo, 90)),
-    oportunidad: plan.slice(0, 4).map((paso) => acortar(paso.detalle, 145)),
-    conclusion: "El orden importa: primero que el sitio reciba y mida, después pautar.",
+    falta: fugas.slice(0, 1).map((fuga) => acortar(fuga.titulo, 140)),
+    oportunidad: plan.slice(0, 1).map((paso) => acortar(paso.detalle, 140)),
   };
 }
 

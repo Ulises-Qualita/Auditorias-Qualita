@@ -185,7 +185,7 @@ export function terminosDeMarca(
     const palabras = (principal ? tituloHome(principal) : "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
     const i = palabras.findIndex((p) => plano(p) === plano(nombre));
     const sigue = i >= 0 ? palabras.slice(i + 1).find((p) => p.length >= 5) : undefined;
-    if (sigue) nombre = `${nombre} ${sigue}`;
+    if (sigue) nombre = `${palabras[i]} ${sigue}`;
   }
 
   const otros = sitios

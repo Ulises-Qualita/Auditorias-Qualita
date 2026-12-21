@@ -11,6 +11,7 @@ import {
 } from "@/lib/diagnostico/results";
 import { WHATSAPP_QUALITA } from "../../_components/contacto";
 import {
+  conteoBusquedas,
   Destinos,
   EnCuantasAparece,
   GrillaPaginas,
@@ -340,18 +341,10 @@ export function Portada({
 /* 2. Alcance                                                          */
 /* ================================================================== */
 
-export function Alcance({
-  empresa,
-  pg,
-  conclusion,
-  canales,
-  sitios,
-}: Comun & {
-  conclusion: string | null;
-  /** Los cuatro canales de entrada con lo que se vio en cada uno. */
-  canales: Array<{ nombre: string; dato: string | null }>;
-  sitios: SitiosInforme | null;
-}) {
+const CANALES_DE_ENTRADA = ["Google orgánico", "Google Ads", "Meta Ads", "Redes + ficha de Google"];
+
+/** El mapa de lectura del informe, sin cifras: cada una está en su lámina. */
+export function Alcance({ empresa, pg, sitios }: Comun & { sitios: SitiosInforme | null }) {
   return (
     <Lamina
       tono="light"
@@ -359,18 +352,12 @@ export function Alcance({
       pg={pg}
       kicker="Alcance"
       titulo="Por dónde entra una consulta y dónde se decide si sirve"
-      conclusion={conclusion}
     >
       <div className={s.flow}>
         <div className={s.chan}>
-          {canales.map((canal) => (
-            <div className={s.chip} key={canal.nombre}>
-              <span>
-                <span className={s.chipNombre}>{canal.nombre}</span>
-                <span className={cx(s.chipDato, !canal.dato && s.chipPend)}>
-                  {canal.dato ?? "a validar"}
-                </span>
-              </span>
+          {CANALES_DE_ENTRADA.map((canal) => (
+            <div className={s.chip} key={canal}>
+              {canal}
             </div>
           ))}
         </div>
@@ -401,9 +388,7 @@ export function Alcance({
             Una consulta registrada, con origen, tipo de comprador y volumen.
             <br />
             <br />
-            {sitios?.analyticsSeparadas
-              ? `Hoy se reparte en al menos ${sitios.totales.analytics} cuentas de Analytics, ninguna común a todos los sitios.`
-              : "Es lo que permite saber qué rinde y qué no."}
+            Es lo que permite saber qué rinde y qué no.
           </p>
         </div>
       </div>
@@ -419,11 +404,7 @@ export function PuntoDePartida({
   empresa,
   pg,
   activos,
-  conclusion,
-}: Comun & {
-  activos: DiagnosticResults["activos"];
-  conclusion: string | null;
-}) {
+}: Comun & { activos: DiagnosticResults["activos"] }) {
   // Si algún dato es largo, todos bajan de tamaño: lado a lado tienen que
   // verse iguales.
   const largo = Math.max(...activos.map((activo) => activo.dato.length));
@@ -434,9 +415,8 @@ export function PuntoDePartida({
       pg={pg}
       kicker="Punto de partida"
       titulo={`Lo que ${empresa} ya tiene en marcha`}
-      conclusion={conclusion}
     >
-      <div className={s.stats}>
+      <div className={cx(s.stats, activos.length <= 3 && s.statsFila, activos.length % 3 !== 0 && activos.length < 5 && s.statsDos)}>
         {activos.map((activo, i) => (
           <div className={s.stat} key={i}>
             <div className={cx(s.statN, largo > 10 && s.statNChico)}>
@@ -720,18 +700,25 @@ export function Consultas({ empresa, pg, filas }: Comun & { filas: ConsultasInfo
   const terceros = [...new Set(ajenas.map((f) => f.tercero))].join(" y ");
   const sitios = new Set(ajenas.map((f) => f.sitio)).size;
   const cuantos = sitios === 1 ? "Un sitio" : `${sitios} sitios`;
+  // El caso típico: la página principal es la de quien vende y /empresa la propia.
+  const propias = [...new Set(filas.filter((f) => f.empresa && !f.tercero).map((f) => f.version))];
+  const porVersion = ajenas.every((f) => f.version === "/") && propias.length === 1 && propias[0] !== "/";
   return (
     <Lamina
       tono="light"
       empresa={empresa}
       pg={pg}
       kicker="Sitio web · Quién recibe la consulta"
-      titulo={`${cuantos} de ${empresa} ${sitios === 1 ? "tiene" : "tienen"} una página que deja la consulta en ${terceros}.`}
+      titulo={
+        porVersion
+          ? `En ${cuantos.toLowerCase()} de ${empresa}, la página principal deja la consulta en ${terceros}. La versión ${propias[0]} sí le llega a ${empresa}.`
+          : `${cuantos} de ${empresa} ${sitios === 1 ? "tiene" : "tienen"} una página que deja la consulta en ${terceros}.`
+      }
       conclusion={`${ajenas.some((f) => f.enlazada) ? `El propio sitio de ${empresa} lleva a una página así. ` : ""}Una visita que llega por la marca puede terminar en el WhatsApp de otra empresa. Falta validar qué acuerdo hay y quién sigue esas consultas.`}
     >
       <QuienRecibe filas={filas} empresa={empresa} />
       <div className={s.note}>
-        Comparamos el WhatsApp de cada página con el del sitio principal de {empresa} y con el que publica {terceros} en su propia web.
+        Comparamos el WhatsApp de cada página con los números del sitio principal de {empresa} y con el que publica {terceros} en su propia web.
         {otroNumeroEnTodas(filas) && " Cada página muestra además otro número que no pudimos identificar: queda a validar."}
       </div>
     </Lamina>
@@ -827,6 +814,8 @@ export function Organico({ empresa, pg, seo }: Comun & { seo: Seo }) {
     [seo.grupo_b ?? "Donde todavía no", seo.rankings.filter((r) => r.grupo === "b")],
   ];
   const ocupan = quienesOcupan(seo.rankings);
+  const categoria = conteoBusquedas(seo.rankings.filter((r) => !r.de_marca));
+  const conMarca = seo.rankings.some((r) => r.de_marca) && categoria.total > 0;
   return (
     <Lamina
       tono="light"
@@ -841,6 +830,11 @@ export function Organico({ empresa, pg, seo }: Comun & { seo: Seo }) {
         <div>
           <div className={cx(s.ct, s.ctMg)}>En cuántas aparece {empresa}</div>
           <EnCuantasAparece rankings={seo.rankings} />
+          {conMarca && (
+            <div className={s.note}>
+              Sin contar las que nombran algo propio de {empresa}: {categoria.aparece} de {categoria.total}. Solo esas puntúan.
+            </div>
+          )}
           {ocupan.length > 0 && (
             <div className={s.ocupan}>
               <Barras
@@ -886,7 +880,7 @@ const aBarras = (
     nombre: barra.nombre,
     valor: barra.valor,
     destacada: barra.propio,
-    vacio: noVistos.includes(barra.nombre) ? "no vimos" : undefined,
+    vacio: noVistos.some((n) => n.toLowerCase() === barra.nombre.toLowerCase()) ? "no vimos" : undefined,
   }));
 
 /** noVistos: los que se consultaron y no mostraron anuncios (InformeDeck). */
@@ -957,7 +951,10 @@ export function GoogleAds({
 /* 12. Meta Ads                                                        */
 /* ================================================================== */
 
-export function MetaAds({ empresa, pg, pauta, noVistos }: Comun & ConPauta) {
+/** explicar: si se muestra el recuadro "después del clic" de los informes
+ *  viejos. Con captación o quién recibe la consulta, es repetirlas. */
+export function MetaAds({ empresa, pg, pauta, noVistos, explicar }: Comun & ConPauta & { explicar: boolean }) {
+  const explicacion = explicar ? pauta.explicacion : null;
   const comparativa = pauta.comparativa ?? [];
   const destinos = pauta.destinos ?? [];
   const repartos = leerDestinos(destinos);
@@ -970,7 +967,7 @@ export function MetaAds({ empresa, pg, pauta, noVistos }: Comun & ConPauta) {
       titulo={pauta.titulo}
       conclusion={pauta.conclusion}
     >
-      <div className={cx(s.two, s.twoArriba)}>
+      <div className={destinos.length > 0 || explicacion ? cx(s.two, s.twoArriba) : s.uno}>
         {comparativa.length > 0 ? (
           <Barras
             titulo={
@@ -1001,13 +998,13 @@ export function MetaAds({ empresa, pg, pauta, noVistos }: Comun & ConPauta) {
               )}
             </div>
           )}
-          {pauta.explicacion && (
+          {explicacion && (
             <div
               className={s.explica}
               style={destinos.length === 0 ? { marginTop: 0 } : undefined}
             >
-              <h3>{pauta.explicacion.titulo}</h3>
-              <p>{pauta.explicacion.texto}</p>
+              <h3>{explicacion.titulo}</h3>
+              <p>{explicacion.texto}</p>
             </div>
           )}
         </div>
@@ -1311,7 +1308,6 @@ export function Sector({
       kicker="Mapa del sector"
       titulo={bloque.titulo}
       arriba
-      conclusion={bloque.conclusion}
     >
       <div className={s.tablaScroll}>
         <table className={s.sect}>
@@ -1370,8 +1366,7 @@ export function ScorePorCanal({
   empresa,
   pg,
   canales,
-  conclusion,
-}: Comun & { canales: CanalPuntuado[]; conclusion: string | null }) {
+}: Comun & { canales: CanalPuntuado[] }) {
   return (
     <Lamina
       tono="light"
@@ -1379,7 +1374,6 @@ export function ScorePorCanal({
       pg={pg}
       kicker="Score por canal"
       titulo="Madurez de cada canal, de 1 (ausente) a 5 (profesional y sostenido)"
-      conclusion={conclusion}
     >
       <div className={s.score}>
         {canales.map((canal) => (
@@ -1466,6 +1460,8 @@ export function Metodo({
 /* 18. Síntesis                                                        */
 /* ================================================================== */
 
+/** Tres líneas. De un informe viejo, con varias viñetas por lista, se muestra
+ *  la primera: el resto repetía las láminas y el método. */
 export function Sintesis({
   empresa,
   pg,
@@ -1478,22 +1474,15 @@ export function Sintesis({
       pg={pg}
       kicker="Síntesis"
       titulo={bloque.titulo}
-      conclusion={bloque.conclusion}
     >
-      <div className={s.synth}>
-        <div className={s.scard}>
-          <h3>Lo que {empresa} tiene</h3>
-          <Viñetas items={bloque.tiene} />
-        </div>
-        <div className={s.scard}>
-          <h3>Lo que le falta</h3>
-          <Viñetas items={bloque.falta} />
-        </div>
-        <div className={s.scard}>
-          <h3>Dónde está la oportunidad</h3>
-          <Viñetas items={bloque.oportunidad} />
-        </div>
-      </div>
+      <dl className={s.synth}>
+        <dt>Lo que tiene</dt>
+        <dd>{bloque.tiene[0]}</dd>
+        <dt>Lo que le falta</dt>
+        <dd>{bloque.falta[0]}</dd>
+        <dt>La oportunidad</dt>
+        <dd>{bloque.oportunidad[0]}</dd>
+      </dl>
     </Lamina>
   );
 }
@@ -1508,12 +1497,10 @@ export function NotaMetodo({
   fecha,
   fuentes,
   aValidar,
-  conclusion,
 }: Comun & {
   fecha: string;
   fuentes: Array<[string, string]>;
   aValidar: string | null;
-  conclusion: string | null;
 }) {
   return (
     <Lamina
@@ -1522,7 +1509,6 @@ export function NotaMetodo({
       pg={pg}
       kicker="Nota de método"
       titulo="Fuentes, fecha y lo que queda por validar"
-      conclusion={conclusion}
     >
       <table className={s.mtbl}>
         <thead>

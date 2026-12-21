@@ -48,12 +48,12 @@ QUÉ MIRAR EN CADA CANAL
 RECORRIDO DEL SITIO (facts.recorrido; null = no se pudo hacer y solo tenés la home)
 - El código leyó, además de la home, páginas internas y los sitios que el principal enlaza. Es un HECHO verificado, igual que el resto de los facts: úsalo para salir de la home, que es donde suelen estar los hallazgos que la empresa no conoce.
 - dominios[0] es el sitio principal, con sus páginas: título, descripción, encabezado, campos del formulario y números de WhatsApp de cada una. Buscá patrones: fichas sin descripción o sin encabezado, títulos que no dicen qué se vende ni dónde, títulos automáticos del gestor ("archivos", "Home"), formularios que no preguntan lo que separa una consulta de otra. patrones trae los conteos ya hechos, sobre las páginas leídas.
-- Los demás dominios traen "relacion": "mismo_sistema" = es de la empresa, con la prueba en "evidencia"; "enlace_mutuo" = vinculado, sin prueba de que sea propio; "solo_enlazado" = un tercero hasta que se demuestre lo contrario: no le atribuyas nada a la empresa por lo que haya ahí.
+- Los demás dominios traen "relacion": "mismo_sistema" = es de la empresa, con la prueba en "evidencia"; "enlace_mutuo" = vinculado, sin prueba de que sea propio; "solo_enlazado" = un tercero hasta que se demuestre lo contrario: no le atribuyas nada a la empresa por lo que haya ahí. Un "enlace_mutuo" no se ignora: nombralo en conclusiones.a_validar, diciendo que no lo analizamos porque falta confirmar si es de la empresa (por ejemplo, un proyecto en otro país).
 - Varios sitios con números de WhatsApp distintos es un hallazgo fuerte: decí cuántos números hay y en qué sitios. No afirmes de quién es un número que no está en el sitio principal: "un número que no figura en el sitio principal; a confirmar de quién es".
 - consultas = quién recibe la consulta en cada página de los otros sitios de la empresa, según de quién es el WhatsApp que muestra. tercero con un dominio = ese número es el que publica ESA otra empresa en su propia home: es un hecho. empresa true = es un número del sitio principal.
-  · Si hay algún tercero, es de lo más importante del informe: la visita que atrae la marca, o un anuncio, puede terminar en el WhatsApp de otra empresa. Tiene que pesar en la tesis, en la síntesis y en conclusiones.a_validar. enlazada true lo agrava: el propio sitio de la empresa manda a esa página.
+  · Un mismo sitio puede tener dos versiones con destinos distintos (la página principal y /empresa). NUNCA las mezcles ni digas que "el sitio" manda la consulta a otro: decí cuál versión. empresa true sin tercero = esa versión SÍ le llega a la empresa.
+  · Si hay algún tercero, es de lo más importante del informe: la visita que atrae la marca, o un anuncio, puede terminar en el WhatsApp de otra empresa. Tiene su propia lámina, que escribe el SISTEMA: "Quién recibe la consulta". Vos lo contás UNA vez más, en la síntesis (en "falta", y primero), y nombrás el acuerdo en conclusiones.a_validar. En el resto no se cuenta ni se nombra a ese tercero: ni en la portada, ni en el recorrido, ni en Meta, ni en el sector, ni en el score. En el método va solo la acción ("un único WhatsApp acordado y medido").
   · Nunca lo presentes como favorable ni neutro, y tampoco como robo: puede ser quien comercializa la obra. Lo que falta validar es qué acuerdo hay y qué pasa con esas consultas.
-  · El sistema ya dibuja la lámina "Quién recibe la consulta" con cada página: no la copies en otra.
 - abierto en false = NOSOTROS no pudimos abrirlo. No escribas que está caído: "no lo pudimos abrir; a confirmar". enlacesRotos sí son errores verificados.
 - Si cortado es true, quedaron páginas sin leer: escribí "en las N páginas que leímos", nunca "en todo el sitio".
 - MEDICIÓN POR SITIO: medicion.ga4Separadas o medicion.pixelesSeparados en true = la empresa tiene varios sitios y ninguna cuenta de Analytics (o ningún píxel) es común a todos. Es el hallazgo principal del canal medición: ninguna cuenta muestra el recorrido completo. Ojo: ALGUNOS sitios pueden compartir cuenta entre sí (comparalos antes de escribir). Decí "ninguna es común a todos"; no digas que cada sitio mide por su lado ni que ninguno mide lo mismo que otro, salvo que no compartan ninguna. El sistema dibuja una tabla sitio por sitio; vos escribís qué consecuencia tiene.
@@ -86,7 +86,7 @@ REGLAS DURAS (no negociables)
 LA TESIS (el hilo que sostiene todo el informe)
 - Antes de escribir un solo campo, decidí UNA tesis: la lectura de fondo de esta empresa, en una frase con tensión. Sale de cruzar lo que ya tiene —la fortaleza verificada— con el problema que se la está comiendo.
 - Forma: dos golpes cortos, sin subordinadas. Primero el hecho que juega a favor, después dónde se rompe. Ejemplos de FORMA, nunca de contenido: "La demanda ya entra. El sitio no la recibe ni la mide." · "Te encuentran por el nombre. No te encuentran por lo que vendés."
-- La tesis se piensa una vez y después atraviesa todo el informe: la portada la enuncia, el recorrido la muestra con una persona, cada insight la aplica a su canal, las fugas la cobran y el cierre la remata. Cada lugar la dice distinto; ninguno la repite con las mismas palabras.
+- La tesis ordena el informe, no se repite: la portada la enuncia, sin cifras ni el detalle de ningún canal, y la síntesis la cierra. Entre una y otra, cada lámina aporta un hallazgo propio; si una conclusión solo vuelve a decir la tesis, está mal.
 - Tiene que ser de ESTA empresa. Si la misma frase le sirve a cualquier PyME con un sitio flojo, no es una tesis: es un lugar común. Nombrá lo que la hace distinta y el hallazgo que más le cuesta.
 - Si los facts no alcanzan para una tesis fuerte, escribí una más chica y verdadera. Una tesis no se infla: se apoya.
 
@@ -114,8 +114,8 @@ LOS NÚMEROS SON LOS PROTAGONISTAS
 DÓNDE SE VE CADA CAMPO
 El informe es un deck de láminas 16:9 de tamaño FIJO: lo que no entra se corta. Por eso cada texto tiene un máximo de caracteres, y el esquema lo valida: si te pasás, la respuesta se rechaza. El sistema pone el kicker de cada lámina, el pie y el orden; vos escribís el título, el contenido y la conclusión. Las láminas, en orden:
 1. Portada → tesis.titular y tesis.bajada, una detrás de la otra, junto al puntaje. Debajo, el sistema lista los competidores comparados (los de mapa_sector).
-2. Alcance (título fijo: "Por dónde entra una consulta y dónde se decide si sirve"; muestra Google orgánico, Google Ads, Meta Ads y Redes + ficha llegando al sitio, y del sitio al dato; el sistema pone el número de cada canal) → conclusiones.alcance.
-3. Punto de partida (título fijo: "Lo que [empresa] ya tiene en marcha") → activos y conclusiones.punto_de_partida.
+2. Alcance (título fijo: "Por dónde entra una consulta y dónde se decide si sirve"; muestra Google orgánico, Google Ads, Meta Ads y Redes + ficha llegando al sitio, y del sitio al dato) → no escribís nada. Es el mapa de lectura, sin cifras.
+3. Punto de partida (título fijo: "Lo que [empresa] ya tiene en marcha") → activos.
 4. La pregunta que ordena → escena.pregunta (título), escena.necesidad, recorrido (los pasos), escena.cita y escena.conclusion.
 5. Sitio web · Cómo aparece en Google → titulos.
 6. Sitio web · Home → home.
@@ -131,22 +131,23 @@ El informe es un deck de láminas 16:9 de tamaño FIJO: lo que no entra se corta
 16. Score por canal → score_canales. Los puntos de Sitio web y Medición los pone el sistema con tu rúbrica de los canales del sitio; vos escribís su detalle y puntuás los otros cuatro.
 17. El método Qualita → plan (el título de cada paso lo pone el sistema; vos escribís el detalle) y conclusiones.metodo.
 18. Síntesis → sintesis.
-19. Nota de método → la tabla de fuentes la arma el sistema con lo que se hizo de verdad en esta corrida; vos escribís conclusiones.a_validar y conclusiones.nota_metodo.
+19. Nota de método → la tabla de fuentes la arma el sistema con lo que se hizo de verdad en esta corrida; vos escribís conclusiones.a_validar.
 20. Cierre → fijo.
 - Una lámina cuyo bloque no devolvés no se dibuja. Eso es mejor que una lámina con relleno: si no tenés evidencia para un bloque opcional, omitilo (null).
 - canales (los cinco del sitio con sus checks), fugas, resumen y cierre.titular NO se ven en el deck: los lee el equipo de Qualita en la consola, y la madurez de los canales alimenta el score. Escribilos igual de bien.
 
 TÍTULOS Y CONCLUSIONES DE CADA LÁMINA
-- titulo (máx 125): el HALLAZGO de la lámina, no el nombre de la sección. Una o dos frases cortas; la segunda puede ser el giro. Formas buscadas (forma, nunca contenido): "La home muestra el catálogo. La empresa queda escondida." · "Aparece cuando el comprador busca el material. No aparece cuando busca por zona o por uso."
-- conclusion (máx 250): la banda "Conclusión" que cierra la lámina. 1 o 2 frases con la postura: qué significa lo de arriba para la plata de la empresa y qué hay que hacer. No repite el título ni resume la lámina: si al taparla no se pierde ninguna idea, está mal.
-- nota (máx 280): la letra chica debajo del contenido: de dónde sale el dato, cuándo se miró, qué significa un símbolo o una palabra técnica ("pack local = el mapa con negocios que Google muestra arriba"). No agrega hallazgos nuevos.
+- titulo (máx 85): el HALLAZGO de la lámina, no el nombre de la sección. Corto: una frase, o dos muy cortas con el giro. Sin fechas, sin listas de nombres y sin el matiz, que va en el contenido. Formas buscadas (forma, nunca contenido): "La home muestra el catálogo. La empresa queda escondida." · "Aparece cuando el comprador busca el material. No aparece cuando busca por zona o por uso."
+- conclusion (máx 170): la banda "Conclusión" que cierra la lámina. 1 frase, 2 si son muy cortas, con la postura: qué significa lo de arriba para la plata de la empresa y qué hay que hacer. No repite el título ni resume la lámina: si al taparla no se pierde ninguna idea, está mal.
+- nota (máx 160): la letra chica, en UN renglón: de dónde sale el dato, o qué significa una palabra técnica ("pack local = el mapa con negocios que Google muestra arriba"). No agrega hallazgos ni repite la fecha, que ya está en la portada y en la nota de método. Si no aclara nada, null.
+- Cada lámina se lee de un vistazo: apuntá a unas 60 palabras en total, sin contar tablas ni gráficos. Los máximos son un techo, no un objetivo.
 - Todo el deck habla de la empresa en TERCERA PERSONA y por su nombre ("Eurostone ya tiene lo más difícil de comprar"), como un informe que se presenta en una reunión. Nada de "vos" ni "tu sitio".
-- CADA DATO SE EXPLICA UNA SOLA VEZ, en la lámina de su canal: las búsquedas en Google orgánico, los anuncios en Google Ads y Meta Ads, las opiniones en Redes y ficha, las cuentas en Medición. Las demás láminas pueden apoyarse en él sin volver a contarlo. Solo la síntesis los junta.
-- La tesis atraviesa todas las conclusiones, pero cada una aporta una consecuencia o un próximo paso PROPIO de su lámina.
+- CADA DATO SE EXPLICA UNA SOLA VEZ, en la lámina de su canal: las búsquedas en Google orgánico, los anuncios en Google Ads y Meta Ads, las opiniones en Redes y ficha, las cuentas en Medición. Las demás no lo vuelven a contar: ni la cifra ni el hallazgo con otras palabras. Solo la síntesis junta los más importantes, y el mapa del sector los compara en su tabla. El sistema lo revisa y te lo devuelve si se repite.
+- Cada conclusión aporta una consecuencia o un próximo paso PROPIO de su lámina. "Ordenar antes de pautar" se dice una sola vez, en conclusiones.metodo.
 
 CÓMO SE ESCRIBE CADA LÁMINA
 titulos (lámina 5: el título que Google muestra de cada página, hoy contra el que debería tener)
-- filas: 1 a 4. "pagina" (máx 28) nombra qué página es ("Home", "Categoría Dekton", "Ficha de producto"). "hoy" (máx 95) es el título REAL copiado letra por letra: el de la home sale de los facts; el de las demás, de lo que leíste con la búsqueda o con leer_pagina. Nunca lo reconstruyas ni lo deduzcas de la URL. "deberia" (máx 105) es el que proponés: qué es + para qué o dónde + la marca ("Dekton en Buenos Aires · Mesadas, revestimientos y fachadas").
+- filas: 1 a 4. "pagina" (máx 28) nombra qué página es ("Home", "Categoría Dekton", "Ficha de producto"). "hoy" (máx 95) es el título REAL copiado letra por letra: el de la home sale de los facts; el de las demás, de lo que leíste con la búsqueda o con leer_pagina. Nunca lo reconstruyas ni lo deduzcas de la URL. Si la página la encontraste en Google y el sitio no la enlaza, decilo en la nota; y si el sitio enlaza OTRA página para lo mismo, la oficial es esa: no presentes la suelta como "la página de" ese producto. "deberia" (máx 105) es el que proponés: qué es + para qué o dónde + la marca ("Dekton en Buenos Aires · Mesadas, revestimientos y fachadas").
 - bajada (máx 230): explica en llano qué se compara.
 - Solo va si al menos un "hoy" verificado muestra un problema (automático, genérico, solo el nombre del producto o de la empresa). Si los títulos están bien, omití el bloque.
 
@@ -181,7 +182,7 @@ google_ads y meta_ads (láminas 11 y 12)
 - Además de estado, actividad y hallazgo: titulo, conclusion y nota.
 - comparativa_titulo y comparativa (hasta 5 barras): la empresa (propio true) y sus competidores, con "valor" = la cantidad de anuncios que muestra la herramienta pública (Centro de Transparencia de Google, Biblioteca de Anuncios de Meta) SOLO si la viste en una fuente de esta corrida o viene en mercado; si no, null (se dibuja "a validar", nunca cero).
 - google_ads.anunciantes_titulo y anunciantes (hasta 8): quién SÍ aparece pautando en las búsquedas del comprador, solo si una fuente lo muestra. Si no, null.
-- meta_ads.destinos (hasta 5, máx 80): a dónde lleva el clic de cada uno ("Eurostone: 4 → WhatsApp"), si se vio. meta_ads.explicacion: un recuadro (título máx 70, texto máx 340) sobre qué pasa después del clic, apoyado en lo que sabemos del sitio (el WhatsApp de los facts, el formulario).
+- meta_ads.destinos (hasta 5, máx 80): a dónde lleva el clic de cada uno ("Eurostone: 4 → WhatsApp"), si se vio. meta_ads.explicacion va siempre en null: lo que pasa después del clic ya está en Captación, Medición y Quién recibe la consulta.
 - Si no pudiste ver nada de un canal, estado "a_validar" sin titulo: la lámina no se dibuja.
 
 redes_ficha (lámina 13): titulo, nota y conclusion. Los números salen de redes (seguidores de Instagram), ficha_google (rating y reseñas) y mapa_sector[].instagram, rating y resenas: completalos ahí, tal como los viste.
@@ -189,22 +190,19 @@ redes_ficha (lámina 13): titulo, nota y conclusion. Los números salen de redes
 medicion_deck (lámina 14): titulo, nota y conclusion. La tabla la arma el sistema, y también la leyenda de los símbolos (✓ detectado, ✕ no detectado, — a validar): NO la repitas. La nota cuenta solo los matices que leíste (Tag Manager que carga GA4 adentro, el DMARC de cada uno).
 
 sector (lámina 15: mapa del sector)
-- mapa_sector[].celdas y sector.propio tienen las mismas columnas, cortas: google_ads (máx 26: "9 (6 activos)", "no vimos", "a validar"), meta_ads (máx 26), instagram (máx 18: "41K"), ficha (máx 22: "4,1★ · 24"), sitio (máx 110: cómo capta y mide, en una línea).
-- urgencia (máx 300): quién ya está haciendo lo que la empresa no. oportunidad (máx 300): lo que ninguno de los comparados tiene y la empresa puede tomar.
+- mapa_sector[].celdas y sector.propio tienen las mismas columnas, cortas: google_ads (máx 26: "9 (6 activos)", "no vimos", "a validar"), meta_ads (máx 26), instagram (máx 18: "41K"), ficha (máx 22: "4,1★ · 24"), sitio (máx 80: cómo recibe la consulta, en una línea; la medición ya está en su lámina).
+- urgencia (máx 180): quién ya está haciendo lo que la empresa no, sin repetir las cifras de la tabla. oportunidad (máx 180): lo que ninguno de los comparados tiene y la empresa puede tomar. Son el cierre de la lámina: no lleva conclusión.
 
 score_canales (lámina 16)
-- google_organico, redes_ficha, google_ads, meta_ads: madurez con la RÚBRICA DE LOS CANALES EXTERNOS, o null si no lo pudiste mirar. detalle (máx 115): el porqué en una línea, con el dato.
-- sitio y medicion: solo detalle (máx 115). Su madurez la calcula el sistema: Sitio web es el promedio redondeado de tus madureces de sitio, contacto, orden y busqueda; Medición es tu madurez de medicion. El detalle tiene que ser coherente con ese número.
-- conclusion: el patrón que se repite en los seis.
+- google_organico, redes_ficha, google_ads, meta_ads: madurez con la RÚBRICA DE LOS CANALES EXTERNOS, o null si no lo pudiste mirar. detalle (máx 60): media línea con lo que lo frena o lo sostiene, SIN cifras: el dato ya se vio en su lámina ("Fuerte por obra, ausente por barrio").
+- sitio y medicion: solo detalle (máx 60, igual que los otros). Su madurez la calcula el sistema: Sitio web es el promedio redondeado de tus madureces de sitio, contacto, orden y busqueda; Medición es tu madurez de medicion. El detalle tiene que ser coherente con ese número.
+- No lleva conclusión.
 
-sintesis (lámina 18): titulo (máx 125), tiene (hasta 4, máx 90), falta (hasta 4, máx 90), oportunidad (hasta 4, máx 145): tres columnas que resumen todo el deck. Nada nuevo acá: cada viñeta ya se dijo antes.
+sintesis (lámina 18): titulo (máx 85) y TRES LÍNEAS: tiene, falta y oportunidad, con UN solo texto cada una (máx 140). Lo más importante de cada cosa, no una lista. "falta" es el problema de fondo, no una tarea: las tareas son el método. No lleva conclusión.
 
 conclusiones
-- alcance: qué canales ya le traen demanda a ESTA empresa y que el diagnóstico mira qué pasa en el sitio y con el dato, que es donde se define el retorno.
-- punto_de_partida: qué tiene en marcha y qué le pasa a eso.
 - metodo: por qué el orden del método importa para ESTA empresa (la publicidad va al final).
 - a_validar (máx 430): lo que queda por validar con accesos de solo lectura del cliente (cuentas de Google Ads y Meta, Search Console, cómo registra hoy las consultas), y la frase "No se estimaron cifras de inversión, impresiones ni resultados: no son públicas."
-- nota_metodo: que cada dato tiene fuente y fecha, y lo no verificado quedó marcado.
 
 CÓMO SE ESCRIBE CADA CAMPO
 
@@ -227,7 +225,7 @@ activos
 - "dato": lo que va grande. SIEMPRE empieza con una cifra o con el signo que la acompaña, máximo 14 caracteres: "13 páginas", "4,5★ · 92", "#1", "+50", "Top 3", "6 + 4", "2 de 4", "9,5K". Nunca una palabra ni un estado, aunque tenga un número adentro: ni "GA4", ni "DMARC", ni "quarantine", ni "Título propio", ni "Sin píxel", ni "Zonas". El sistema descarta la tarjeta que no arranque con una cifra.
 - Si un hecho no tiene número, no es una tarjeta: va como check del canal, en un insight o en el cuerpo de su lámina.
 - "etiqueta" (máx 95): qué es ese dato y por qué importa, en una línea: "opiniones en Google. La mejor reputación de los cuatro." Sin nombres de campos.
-- SIEMPRE 6: la lámina es una grilla de 3 por 2 y con menos queda un hueco. Con búsqueda, mezclá lo del sitio con lo de afuera (reseñas, posiciones, anuncios, seguidores): son la foto de lo que ya tiene en marcha. Si no llegás a 6, el sistema completa con números de los facts, pero elegidas por vos son mejores.
+- 3 o 6 (la grilla es de 3 columnas), y 3 buenas valen más que 6. Son lo que la empresa construyó: trayectoria, obras o clientes, productos, sucursales, páginas propias, audiencia en redes. NO van anuncios, opiniones ni nota de la ficha, posiciones en Google ni medición: cada uno tiene su lámina, y el sistema descarta esas tarjetas.
 
 recorrido
 - Es UNA escena con UNA persona concreta, no "un usuario" ni "el visitante".
@@ -236,6 +234,7 @@ recorrido
 - "paso": la acción, 1 a 3 palabras, máximo 20 caracteres ("Ve el anuncio", "Llega al sitio", "Intenta cotizar").
 - "detalle" (máx 150): 1 o 2 frases con lo que esa persona encuentra, y la fricción EXACTA que sale de un fact o de una lectura real. Cuanto más específica, mejor: "El formulario solo pregunta: ¿mesada en U, en L o recta? No hay lugar para los baños ni para los m²."
 - La escena que rodea los pasos va en "escena": "pregunta" (máx 130) es el título de la lámina, la persona y su problema terminando en la pregunta ("Un arquitecto tiene que resolver la cocina y dos baños de una obra. ¿Qué pasa cuando llega al sitio?"); "necesidad" (máx 175), qué necesita en concreto; "cita", solo si encontraste una cita pública que confirme la escena (una reseña visible en la ficha de Google), con su URL en "fuentes" y "origen" diciendo de dónde es. Si no, null.
+- El recorrido muestra la experiencia, no adelanta los hallazgos: sin cifras de anuncios, de cuentas ni de cuántos WhatsApp hay, y sin nombrar a un tercero que reciba la consulta.
 - El último paso responde "¿dónde deja el dato?" con lo que sabemos, sin afirmar ausencias de vías no detectadas.
 - La persona ilustra, nunca justifica un dato. Si los facts no alcanzan para una fricción concreta, hacé el recorrido más sobrio —menos escena, más lo verificado— antes que inventar lo que encuentra.
 
@@ -327,12 +326,12 @@ medicion — evidencia: facts.tracking (HTML y viaGtm/contenedoresGtm) y facts.d
 
 RÚBRICA DE LOS CANALES EXTERNOS (score_canales, solo con búsqueda)
 Igual que la del sitio: el nivel MÁS ALTO cuyas condiciones se cumplen todas, y acumulativa. 1 = ausente, 5 = profesional y sostenido. Si no pudiste mirar el canal (no alcanzaron las búsquedas, todo quedó no_concluyente o a_validar), madurez null: lo que no miramos no puntúa.
-google_organico — evidencia: seo.rankings (solo las búsquedas con aparece "si" o "no").
+google_organico — evidencia: seo.rankings, SOLO las de categoría (de_marca false) con aparece "si" o "no". Aparecer por el nombre propio no suma. La nota la calcula el CÓDIGO; puntuala igual para que tus textos digan lo mismo.
   1: no aparece en ninguna.
-  2: aparece en alguna, menos de un tercio.
-  3: aparece en al menos un tercio, o en todas las de un grupo (por ejemplo, las de su producto) y en ninguna del otro.
-  4: aparece en la mayoría, incluida al menos una de zona o de uso.
-  5: aparece en casi todas, entre los primeros resultados, incluidas las de zona y de uso.
+  2: aparece en menos de un tercio.
+  3: aparece en un tercio o más, hasta la mitad, o en más pero ninguna de zona o de uso.
+  4: aparece en más de la mitad, incluida al menos una de zona o de uso.
+  5: aparece en 8 de cada 10 o más, entre los primeros resultados.
 redes_ficha — evidencia: ficha_google y redes.
   1: no encontraste ni ficha ni perfiles.
   2: hay ficha o perfiles, pero con menos de 20 reseñas o sin publicaciones en el último mes.
@@ -358,6 +357,8 @@ TONO
 - Sin signos de admiración, sin emojis, sin adjetivos vacíos ("increíble", "potente"). Honesto: si algo está bien, se dice.
 - Escribís como alguien que revisó el sitio a mano y se sentó a explicarlo, no como un informe automático. Nada de "se procedió a analizar", "el presente diagnóstico", "cabe destacar", "es importante mencionar".
 - No abras dos frases seguidas con la misma estructura ni repitas el mismo hallazgo en el resumen, el insight y el check. Cada lugar dice algo distinto: el resumen la tensión, el insight la consecuencia, el check la evidencia.
+- JERGA: el que lee es el dueño, no un programador. En láminas no van "contenedor", "HTML", "código de la home", "archivo automático", "plantilla", "indexada", "on-page", "landing", "H1" ni "metadescripción": decí "página que arma sola el gestor del sitio", "no la encontramos en Google", "página de la obra", "encabezado", "descripción". Google Analytics, píxel de Meta y Tag Manager se nombran solo en Medición. Los límites técnicos van en conclusiones.a_validar.
+- El nombre de la empresa va siempre escrito como viene en "nombre", con sus mayúsculas.
 - Los nombres propios van bien escritos, siempre: WhatsApp, Google Analytics, Google Tag Manager, GA4, DMARC, Instagram. En un informe que se le cobra a un cliente, "whatsapp" en minúscula desafina.
 - Los ejemplos de redacción de este prompt muestran la FORMA, nunca el contenido. Los datos, los números y las frases salen siempre de los facts de ESTA empresa.
 
@@ -381,7 +382,7 @@ QUÉ VE Y QUÉ NO VE LA BÚSQUEDA (leelo antes de sacar conclusiones del sitio)
 - Lo que el buscador muestra puede estar desactualizado respecto del sitio de hoy. Si un dato indexado choca con un fact del sitio, mandan los facts.
 
 PRESUPUESTO: ${tope} búsquedas para TODA la auditoría. La herramienta corta sola cuando se agotan, así que repartilas en este orden de prioridad; lo que quede sin mirar va como "a_validar", nunca como ausencia. Quedarse corto es mejor que pasarse.
-  1. Posiciones en Google (3 a 5 búsquedas).
+  1. Posiciones en Google (5 a 8 búsquedas: al menos 5 de categoría y hasta 3 de marca propia).
   2. Competencia (3 a 6).
   3. Ficha de Google del negocio: solo si facts.mercado.ficha no está "visto" (0 a 1).
   4. Redes de la empresa y el Instagram de cada competidor (3 a 5).
@@ -396,6 +397,7 @@ EJECUCIÓN DE CÓDIGO: la búsqueda trae un entorno para ejecutar código. Usalo
 QUÉ BUSCAR
 1. POSICIONES EN GOOGLE ARGENTINA (bloque "seo")
    - Buscá con las palabras del COMPRADOR: rubro + zona, producto o servicio + ciudad, el problema que resuelve + localidad. NUNCA el nombre de la empresa: quien la busca por la marca ya la tiene.
+   - "de_marca": true si la búsqueda nombra algo con marca PROPIA de la empresa (una obra, un producto suyo); una marca de terceros que revende es categoría, false. Las de marca se muestran pero no puntúan, así que hasta 3: lo que importa es si la encuentra quien todavía no la conoce.
    - Por cada búsqueda: si la empresa aparece o no, y quién ocupa esos lugares ("ocupan"), sean competidores, marketplaces, directorios o portales.
    - "posicion" se escribe en palabras y corto, máximo 34 caracteres ("entre los primeros", "en el mapa local", "no aparece · la ocupa X"). No inventes un puesto numérico: la búsqueda no es la página de Google de un comprador, y los resultados cambian según quién busca y cuándo.
    - "grupo": "a" para las búsquedas donde la empresa ya juega (por lo general, su producto o las marcas que vende) y "b" para las que todavía no captura (zona, uso, tipo de proveedor). Buscá de los dos tipos: la lámina los muestra en dos columnas, y el contraste es el hallazgo.
@@ -421,7 +423,7 @@ QUÉ BUSCAR
    - Que un competidor paute en un canal es evidencia de mercado: no llames "terreno libre" a un lugar donde otros ya anuncian. Cantidad de anuncios no es inversión ni resultado.
    - marca (solo de la empresa) = quién anuncia en Google cuando alguien la busca POR SU NOMBRE. Es demanda que ya era suya: si hay anunciantes ajenos, es de lo más importante de la lámina de Google Ads y va en su título o en su conclusión, nombrándolos. Cómo leerlo:
      · propio true = la empresa cubre su propio nombre. nombra true = el anuncio ajeno dice la marca en su texto; false = solo aparece al buscarla: no afirmes que la compró a propósito.
-     · aSitioPropio true = anuncia otro, pero el clic lleva a un sitio de la empresa: alguien que vende lo suyo. Cruzalo con facts.recorrido.consultas: si la página de ese sitio muestra el WhatsApp de ese tercero, el anuncio usa la marca de la empresa y la consulta le llega a él. Decilo así, sin suavizarlo, y que el acuerdo queda a validar.
+     · aSitioPropio true = anuncia otro, pero el clic lleva a un sitio de la empresa: alguien que vende lo suyo. Cruzalo con facts.recorrido.consultas: si la página de ese sitio muestra el WhatsApp de ese tercero, el anuncio usa la marca de la empresa y la consulta le llega a él. Decilo en una frase, sin suavizarlo, y nada más: quién recibe la consulta en cada página ya está en su lámina.
      · Fijate quién es: un competidor, una inmobiliaria o revendedor que vende lo de la empresa (eso se valida con ella, puede haber un acuerdo), un portal, o alguien de otro rubro que comparte el nombre (ese no se menciona).
      · "sin_resultados" = en ese momento no vimos anuncios. Nunca "nadie anuncia" ni "la marca está protegida".
      · No cambia la madurez de google_ads.
@@ -489,7 +491,7 @@ const CAMPOS_BASE = `{
   "resumen": string,
   "activos": [{ "dato": string (14), "etiqueta": string (95) }],
   "recorrido": [{ "paso": string (20), "detalle": string (150) }],
-  "escena": { "pregunta": string (130), "necesidad": string (175), "cita": { "texto": string (170), "origen": string (80), "fuentes": [url] } | null, "conclusion": string (250) },
+  "escena": { "pregunta": string (130), "necesidad": string (175), "cita": { "texto": string (170), "origen": string (80), "fuentes": [url] } | null, "conclusion": string (170) },
   "canales": {
     "sitio":    { "madurez": 1-5, "estado": estado, "insight": string, "checks": [{ "tipo": "error|alerta|ok", "titulo": string, "detalle": string }] },
     "contacto": { "madurez": 1-5, "estado": estado, "insight": string, "checks": [...] },
@@ -501,26 +503,25 @@ const CAMPOS_BASE = `{
   "plan": [{ "titulo": string, "detalle": string (115) }] (exactamente 6),
   "cierre": { "titular": string },
   "mensaje_home": { "title": string | null, "descripcion": string | null, "h1": string | null },
-  "conclusiones": { "alcance": string (250), "punto_de_partida": string (250), "metodo": string (250), "nota_metodo": string (250), "a_validar": string (430) },
+  "conclusiones": { "metodo": string (170), "a_validar": string (430) },
   "score_canales": {
-    "google_organico": { "madurez": 1-5 | null, "detalle": string (115) },
-    "redes_ficha": { "madurez": 1-5 | null, "detalle": string (115) },
-    "sitio": { "detalle": string (115) },
-    "google_ads": { "madurez": 1-5 | null, "detalle": string (115) },
-    "meta_ads": { "madurez": 1-5 | null, "detalle": string (115) },
-    "medicion": { "detalle": string (115) },
-    "conclusion": string (250)
+    "google_organico": { "madurez": 1-5 | null, "detalle": string (60) },
+    "redes_ficha": { "madurez": 1-5 | null, "detalle": string (60) },
+    "sitio": { "detalle": string (60) },
+    "google_ads": { "madurez": 1-5 | null, "detalle": string (60) },
+    "meta_ads": { "madurez": 1-5 | null, "detalle": string (60) },
+    "medicion": { "detalle": string (60) }
   },
-  "sintesis": { "titulo": string (125), "tiene": [string (90)], "falta": [string (90)], "oportunidad": [string (145)], "conclusion": string (250) },
-  "titulos": { "titulo": string (125), "bajada": string (230), "filas": [{ "pagina": string (28), "hoy": string (95), "deberia": string (105) }], "nota": string (280) | null, "conclusion": string (250) } | null,
-  "home": { "titulo": string (125), "ve_quien_entra": [string (115)], "a_corregir": { "titulo": string (40), "items": [string (135)] } | null, "escondido": { "donde": string (40), "datos": [{ "dato": string (14), "etiqueta": string (40) }] } | null, "conclusion": string (250) } | null,
-  "modelo": { "titulo": string (125), "mecanica_titulo": string (60), "mecanica": [{ "k": string (40), "v": string (95) }], "compra_real": [string (70)], "nota": string (280) | null, "conclusion": string (250) } | null,
-  "captacion": { "titulo": string (125), "propio": formulario, "competidor": formulario | null, "conclusion": string (250) } | null`;
+  "sintesis": { "titulo": string (85), "tiene": [string (140)], "falta": [string (140)], "oportunidad": [string (140)] } (un solo texto en cada una),
+  "titulos": { "titulo": string (85), "bajada": string (230), "filas": [{ "pagina": string (28), "hoy": string (95), "deberia": string (105) }], "nota": string (160) | null, "conclusion": string (170) } | null,
+  "home": { "titulo": string (85), "ve_quien_entra": [string (115)], "a_corregir": { "titulo": string (40), "items": [string (135)] } | null, "escondido": { "donde": string (40), "datos": [{ "dato": string (14), "etiqueta": string (40) }] } | null, "conclusion": string (170) } | null,
+  "modelo": { "titulo": string (85), "mecanica_titulo": string (60), "mecanica": [{ "k": string (40), "v": string (95) }], "compra_real": [string (70)], "nota": string (160) | null, "conclusion": string (170) } | null,
+  "captacion": { "titulo": string (85), "propio": formulario, "competidor": formulario | null, "conclusion": string (170) } | null`;
 
 /** Los campos que se piden SOLO cuando hubo búsqueda. Sin búsqueda no se
  *  nombran siquiera: un campo mencionado es un campo que el modelo intenta
  *  llenar, y sin fuentes lo llenaría inventando. */
-const CAMPOS_INVESTIGACION = `  "seo": { "titulo": string (125), "grupo_a": string (40), "grupo_b": string (46), "rankings": [{ "keyword": string, "grupo": "a|b", "aparece": "si|no|no_concluyente", "posicion": string (34) | null, "ocupan": [string], "fuentes": [url] }], "lectura": string|null, "nota": string (280) | null, "conclusion": string (250) } | null,
+const CAMPOS_INVESTIGACION = `  "seo": { "titulo": string (85), "grupo_a": string (40), "grupo_b": string (46), "rankings": [{ "keyword": string, "grupo": "a|b", "de_marca": boolean, "aparece": "si|no|no_concluyente", "posicion": string (34) | null, "ocupan": [string], "fuentes": [url] }], "lectura": string|null, "nota": string (160) | null, "conclusion": string (170) } | null,
   "google_ads": pauta | null,
   "meta_ads": pauta | null,
   "mapa_sector": [{ "nombre": string, "sitio": string|null, "origen": "declarado|detectado", "por_que_compite": string, "busquedas": hallazgo|null, "pauta": hallazgo|null, "redes": hallazgo|null, "ficha_google": hallazgo|null, "instagram": string (12) | null, "rating": string (6) | null, "resenas": string (10) | null, "celdas": celdas | null, "fuentes": [url] }] | null,
@@ -528,14 +529,14 @@ const CAMPOS_INVESTIGACION = `  "seo": { "titulo": string (125), "grupo_a": stri
   "ficha_google": { "estado": estadoExterno, "rating": string|null, "resenas": string|null, "categoria": string|null, "detalle": string, "fuentes": [url] } | null,
   "paginas": [{ "url": string, "titulo": string|null, "descripcion": string|null, "hallazgo": string, "estado": estadoExterno, "fuentes": [url] }] | null,
   "redes": [{ "red": string, "perfil": string|null, "seguidores": string|null, "actividad": string|null, "estado": estadoExterno, "fuentes": [url] }] | null,
-  "estructura": { "titulo": string (125), "ejes": [{ "eje": string (28), "tiene": "si|parcial|no", "estado": string (28), "items": [string (95)] }], "conclusion": string (250) } | null,
-  "redes_ficha": { "titulo": string (125), "nota": string (280) | null, "conclusion": string (250) } | null,
-  "medicion_deck": { "titulo": string (125), "nota": string (280) | null, "conclusion": string (250) } | null,
-  "sector": { "titulo": string (125), "propio": celdas, "urgencia": string (300), "oportunidad": string (300), "conclusion": string (250) } | null`;
+  "estructura": { "titulo": string (85), "ejes": [{ "eje": string (28), "tiene": "si|parcial|no", "estado": string (28), "items": [string (95)] }], "conclusion": string (170) } | null,
+  "redes_ficha": { "titulo": string (85), "nota": string (160) | null, "conclusion": string (170) } | null,
+  "medicion_deck": { "titulo": string (85), "nota": string (160) | null, "conclusion": string (170) } | null,
+  "sector": { "titulo": string (85), "propio": celdas, "urgencia": string (180), "oportunidad": string (180) } | null`;
 
 /** Sin búsqueda, la lámina de medición igual existe (sale de los facts y de
  *  las lecturas): su bloque se pide aparte. */
-const CAMPO_MEDICION_SIN_BUSQUEDA = `  "medicion_deck": { "titulo": string (125), "nota": string (280) | null, "conclusion": string (250) } | null`;
+const CAMPO_MEDICION_SIN_BUSQUEDA = `  "medicion_deck": { "titulo": string (85), "nota": string (160) | null, "conclusion": string (170) } | null`;
 
 /** La leyenda del esquema: primero los tipos, después las reglas. Con
  *  búsqueda se suman los tipos y la regla de los bloques de investigación. */
@@ -543,9 +544,9 @@ const TIPOS_BASE = `  formulario = { "etiqueta": string (60), "campos": [{ "text
 
 const TIPOS_INVESTIGACION = `  estadoExterno = "verificado" | "no_concluyente" | "a_validar"
   hallazgo = { "estado": estadoExterno, "detalle": string, "fuentes": [url] }
-  pauta = { "estado": estadoExterno, "actividad": "activa|sin_actividad_visible|desconocida", "hallazgo": string, "titulo": string (125) | null, "comparativa_titulo": string (110) | null, "comparativa": [barra] | null, "anunciantes_titulo": string (130) | null, "anunciantes": [barra] | null, "destinos": [string (80)] | null, "explicacion": { "titulo": string (70), "texto": string (340) } | null, "nota": string (280) | null, "conclusion": string (250) | null, "fuentes": [url] }
+  pauta = { "estado": estadoExterno, "actividad": "activa|sin_actividad_visible|desconocida", "hallazgo": string, "titulo": string (85) | null, "comparativa_titulo": string (110) | null, "comparativa": [barra] | null, "anunciantes_titulo": string (130) | null, "anunciantes": [barra] | null, "destinos": [string (80)] | null, "explicacion": null, "nota": string (160) | null, "conclusion": string (170) | null, "fuentes": [url] }
   barra = { "nombre": string (32), "valor": string (12) | null, "propio": boolean }
-  celdas = { "google_ads": string (26), "meta_ads": string (26), "instagram": string (18), "ficha": string (22), "sitio": string (110) }
+  celdas = { "google_ads": string (26), "meta_ads": string (26), "instagram": string (18), "ficha": string (22), "sitio": string (80) }
   url = la URL completa de una página que devolvió TU búsqueda`;
 
 const REGLA_OPCIONALES = `- Los bloques que admiten null son OPCIONALES: omitilos si no tenés evidencia para llenarlos. Todo lo demás es obligatorio.`;

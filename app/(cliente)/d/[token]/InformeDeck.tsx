@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 
+import { esDeOtraLamina } from "@/lib/analysis/repeticiones";
 import { canalesPuntuados, type CanalPuntuado } from "@/lib/analysis/score";
 import {
   fechaLarga,
@@ -8,7 +9,6 @@ import {
   type LecturaInforme,
 } from "@/lib/diagnostico/results";
 import type { HechosInforme } from "@/lib/diagnostico/hechos";
-import { conteoBusquedas } from "./Graficos";
 import {
   Alcance,
   Captacion,
@@ -76,8 +76,6 @@ export function Informe({
         <Alcance
           empresa={empresa}
           pg={pg}
-          conclusion={results.conclusiones?.alcance ?? null}
-          canales={canalesDeEntrada(results)}
           sitios={hechos?.sitios ?? null}
         />
       ),
@@ -90,7 +88,6 @@ export function Informe({
               empresa={empresa}
               pg={pg}
               activos={activosConNumero(results.activos)}
-              conclusion={results.conclusiones?.punto_de_partida ?? null}
             />
           ),
         ]
@@ -116,7 +113,7 @@ export function Informe({
       ? ["google_ads", (pg) => <GoogleAds empresa={empresa} pg={pg} pauta={results.google_ads!} noVistos={noVistos(empresa, results, "google_ads")} marca={hechos?.marca ?? null} />]
       : null,
     conPauta(results.meta_ads)
-      ? ["meta_ads", (pg) => <MetaAds empresa={empresa} pg={pg} pauta={results.meta_ads!} noVistos={noVistos(empresa, results, "meta_ads")} />]
+      ? ["meta_ads", (pg) => <MetaAds empresa={empresa} pg={pg} pauta={results.meta_ads!} noVistos={noVistos(empresa, results, "meta_ads")} explicar={!results.captacion && !hechos?.consultas} />]
       : null,
     results.redes_ficha
       ? [
@@ -170,7 +167,6 @@ export function Informe({
           empresa={empresa}
           pg={pg}
           canales={canalesDelScore(results)}
-          conclusion={results.score_canales?.conclusion ?? null}
         />
       ),
     ],
@@ -190,8 +186,6 @@ export function Informe({
           fecha={fechaCorta(informe.created_at)}
           fuentes={fuentesDelMetodo(results, hechos)}
           aValidar={results.conclusiones?.a_validar ?? null}
-          // Repetía la línea de fuentes de la portada y la tabla de esta lámina.
-          conclusion={null}
         />
       ),
     ],
@@ -230,9 +224,10 @@ export function Informe({
  *
  *  Entra lo que empieza con una cifra, con el signo que la acompaña ("+50",
  *  "#1", "4,9★ · 279", "~2") o con "Top 3". Queda afuera lo que empieza con
- *  una palabra, aunque tenga un número adentro ("GA4", "Quarantine", "Zonas"). */
+ *  una palabra, aunque tenga un número adentro ("GA4", "Quarantine", "Zonas").
+ *  Y lo que tiene su propia lámina (anuncios, opiniones), que se repetía. */
 function activosConNumero(activos: DiagnosticResults["activos"]): DiagnosticResults["activos"] {
-  return activos.filter((activo) => /^([+#~<>≈]?\d|top\s*\d)/i.test(activo.dato.trim()));
+  return activos.filter((activo) => /^([+#~<>≈]?\d|top\s*\d)/i.test(activo.dato.trim()) && !esDeOtraLamina(activo));
 }
 
 /** Si la lámina de pauta tiene algo para mostrar.
@@ -282,26 +277,6 @@ function noVistos(empresa: string, results: DiagnosticResults, canal: "google_ad
   ]
     .filter(({ celdas }) => /^no (la )?vimos/i.test(celdas?.[canal] ?? ""))
     .map(({ nombre }) => nombre);
-}
-
-/** Los cuatro canales de la lámina de alcance, con lo que se vio en cada uno.
- *  null = no se pudo mirar. */
-function canalesDeEntrada(results: DiagnosticResults): Array<{ nombre: string; dato: string | null }> {
-  const { aparece, total } = conteoBusquedas(results.seo?.rankings ?? []);
-  const propio = results.sector?.propio;
-  const visto = (celda: string | undefined, sufijo = "") =>
-    !celda || /validar/i.test(celda) ? null : /^\d/.test(celda) ? `${celda}${sufijo}` : celda;
-  const ficha = results.ficha_google?.estado === "a_validar" ? null : results.ficha_google;
-  const opiniones = ficha?.resenas ? ` · ${ficha.resenas} opiniones` : "";
-  return [
-    { nombre: "Google orgánico", dato: total > 0 ? `${aparece} de ${total} búsquedas` : null },
-    { nombre: "Google Ads", dato: visto(propio?.google_ads) },
-    { nombre: "Meta Ads", dato: visto(propio?.meta_ads) },
-    {
-      nombre: "Redes + ficha de Google",
-      dato: ficha?.rating ? `${ficha.rating}★${opiniones}` : visto(propio?.instagram, " en Instagram"),
-    },
-  ];
 }
 
 function barrasSeguidores(empresa: string, results: DiagnosticResults) {

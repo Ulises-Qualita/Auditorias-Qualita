@@ -39,6 +39,7 @@ import {
 } from "@/lib/analysis/costo";
 import type { QuienAnuncia } from "@/lib/analysis/collectors/mercado";
 import { dominiosConMercado, ejecutarLecturas, type LecturaPagina } from "@/lib/analysis/lecturas";
+import { repeticiones } from "@/lib/analysis/repeticiones";
 import { pedidoDeRevision } from "@/lib/analysis/revision";
 import {
   armarInvestigacion,
@@ -287,7 +288,7 @@ export async function analizarPorPasos(
       const output = evaluado.output;
       const pedido =
         conversacion.conBusqueda && !cerrando && permisoGasto(uso(), topeUsd, previo) === "seguir"
-          ? pedidoDeRevision(output, lecturas, extraerBusquedas(respuestas), busquedasRestantes(), pautaVista(prep.facts))
+          ? pedidoDeRevision(output, lecturas, extraerBusquedas(respuestas), busquedasRestantes(), pautaVista(prep.facts), repeticiones(output, prep.facts))
           : null;
       if (!pedido) return cerrar(step, "guardar", prep, () => exito(output));
       validado = output;

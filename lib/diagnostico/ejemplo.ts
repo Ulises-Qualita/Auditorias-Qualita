@@ -134,7 +134,7 @@ export function informeDeEjemplo() {
   const scores = computeScores(output);
   const results = {
     ...output,
-    activos: completarActivos(output.activos, FACTS_EJEMPLO, [], 0),
+    activos: completarActivos(output.activos, FACTS_EJEMPLO),
     captacion: completarCaptacion(output.captacion, []),
     analysis_source: "mock" as const,
     facts: FACTS_EJEMPLO,

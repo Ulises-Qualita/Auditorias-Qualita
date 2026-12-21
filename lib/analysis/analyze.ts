@@ -14,6 +14,8 @@ import { acumularUso, permisoGasto, topeUsdAuditoria, usoInicial, type UsoAnalis
 import { ajustarMedicion } from "./fragmentacion";
 import { avisosDeMercado, consultarMercado, MERCADO_VERSION, terminosDeMarca, type DatosMercado, type QuienAnuncia } from "./collectors/mercado";
 import { completarMercado, fuentesDelCodigo, sinBarra } from "./completarMercado";
+import { comoSeEscribe, textosDeMarca } from "@/lib/diagnostico/nombre";
+import { repeticiones } from "./repeticiones";
 import { completarLecturas, fusionar, pedidoDeRevision } from "./revision";
 import { aplicarRubrica } from "./rubrica";
 import { buildMockOutput, MOCK_ANALYSIS_VERSION } from "./mock";
@@ -107,8 +109,14 @@ import {
  *  en las búsquedas del comprador, con los descartes explicados.
  *  2.9.0: el análisis recibe lo que la empresa declara en el formulario nuevo
  *  (zona, facturación, equipo, cierre, inversión, red). Los montos no se
- *  escriben en el informe. */
-export const ANALYSIS_VERSION = "analysis-2.9.0";
+ *  escriben en el informe.
+ *  2.10.0: menos repetición. Alcance, punto de partida, sector, score y
+ *  síntesis pierden la conclusión, la síntesis son tres líneas, los textos son
+ *  más cortos y el código mide qué dato aparece fuera de su lámina
+ *  (repeticiones.ts) y pide reescribirlo. La nota de Google orgánico
+ *  la calcula el código y solo con búsquedas de categoría (rubrica.ts): no es
+ *  comparable con las anteriores. */
+export const ANALYSIS_VERSION = "analysis-2.10.0";
 
 /** Queda guardado en `diagnostics.method_version`: dice con qué recolección y
  *  con qué prompt se generó este informe. Sin esto, un informe viejo no se
@@ -401,6 +409,8 @@ export async function prepararAnalisis(
     // 2. Hechos verificables. No tira nunca: trae warnings si algo falló.
     const facts = await collect(company, { pageSpeed: velocidadPrevia, recorrido: recorridoPrevio });
 
+    company.name = comoSeEscribe(company.name, textosDeMarca(facts));
+
     // El HTML crudo pesa hasta 3 MB: no va al prompt (quemaría el contexto)
     // ni a la base. Todo lo que necesitamos ya está destilado en los facts.
     const mercado =
@@ -475,12 +485,7 @@ export async function guardarAnalisis(
       // Lo que el código completa con hechos de esta corrida cuando el modelo
       // dejó el hueco (ver completar.ts): las tarjetas del punto de partida y
       // el formulario del competidor.
-      activos: completarActivos(
-        parsed.activos,
-        factsLimpios,
-        lecturas,
-        parsed.mapa_sector?.length ?? 0,
-      ),
+      activos: completarActivos(parsed.activos, factsLimpios),
       captacion: completarCaptacion(parsed.captacion, lecturas),
       // Marca de origen: en la consola un informe de prueba tiene que
       // distinguirse de uno real de un vistazo.
@@ -1071,7 +1076,7 @@ async function pedirAnalisis(
       // pasada falla por lo que sea, vale el informe que ya validó.
       const pedido =
         herramienta && !cerrando && permisoGasto(uso, topeUsd, previo) === "seguir"
-          ? pedidoDeRevision(output, lecturas.lecturas, extraerBusquedas(respuestas), busquedasRestantes(), pautaVista(facts))
+          ? pedidoDeRevision(output, lecturas.lecturas, extraerBusquedas(respuestas), busquedasRestantes(), pautaVista(facts), repeticiones(output, facts))
           : null;
       if (pedido) {
         mensajes.push({ role: "assistant", content: respuesta.content }, { role: "user", content: pedido });

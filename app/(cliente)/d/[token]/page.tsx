@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { esInformeVisible, parseResults } from "@/lib/diagnostico/results";
+import { comoSeEscribe, textosDeMarca } from "@/lib/diagnostico/nombre";
 import { extraerHechos } from "@/lib/diagnostico/hechos";
 import { PantallaAnalizando } from "../../_components/PantallaAnalizando";
 import { PantallaSinInforme } from "../../_components/PantallaSinInforme";
@@ -44,7 +45,7 @@ async function cargarInforme(token: string): Promise<InformeCargado | null> {
     score_marca: diagnostico.score_marca,
     created_at: diagnostico.created_at,
     results: diagnostico.results,
-    company,
+    company: { ...company, name: comoSeEscribe(company.name, textosDeMarca((diagnostico.results as { facts?: unknown } | null)?.facts)) },
   };
 }
 
