@@ -25,6 +25,8 @@ export type ItemLanzamiento = {
 export type EntradaLanzamiento = {
   produccion: boolean;
   appUrl: string | null;
+  /** Dónde va el webhook: el dominio desde el que se abre la consola. */
+  baseAviso: string;
   mp: {
     origen: OrigenMP;
     hayToken: boolean;
@@ -70,7 +72,8 @@ export const MANUALES: Array<Omit<ItemLanzamiento, "estado" | "hecho">> = [
     grupo: "Cobros",
     titulo: "Una compra real de punta a punta",
     detalle:
-      "Con el producto todavía cerrado: habilitar arriba la compra de prueba, pagar en /pagar con la sesión de la consola abierta, recibir el mail, completar el formulario y ver llegar el informe. Después, apagar la compra de prueba.",
+      "Con la venta todavía cerrada: habilitar la compra de prueba en Pagos, pagar en /pagar con la sesión de la consola abierta, recibir el mail, completar el formulario y ver llegar el informe. Después, apagarla.",
+    enlace: { href: "/app/pagos", texto: "Ir a Pagos" },
   },
   {
     id: "terminos",
@@ -95,7 +98,7 @@ export const MANUALES: Array<Omit<ItemLanzamiento, "estado" | "hecho">> = [
 
 export function evaluar(e: EntradaLanzamiento): ItemLanzamiento[] {
   const items: ItemLanzamiento[] = [];
-  const config = { href: "/app/configuracion", texto: "Ir a Configuración" };
+  const config = { href: "/app/pagos", texto: "Ir a Pagos" };
 
   // ── Cobros
   const { mp } = e;
@@ -123,7 +126,7 @@ export function evaluar(e: EntradaLanzamiento): ItemLanzamiento[] {
                     detalle: `Cobra ${nombreCuenta(cuenta)}${mp.origen === "entorno" ? ", tomada de MERCADOPAGO_ACCESS_TOKEN" : ""}.`,
                   }),
   });
-  const urlAviso = e.appUrl ? `${e.appUrl}/api/pagos/aviso` : "<dirección pública>/api/pagos/aviso";
+  const urlAviso = `${e.baseAviso}/api/pagos/aviso`;
   items.push({
     id: "mp_avisos",
     grupo: "Cobros",

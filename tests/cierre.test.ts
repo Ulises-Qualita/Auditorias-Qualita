@@ -89,4 +89,30 @@ describe("un turno con una lectura pedida y una búsqueda pendiente", () => {
     expect((turno.content as { type: string }[]).map((b) => b.type)).toEqual(["server_tool_use", "code_execution_tool_result"]);
     expect((pedido.content as { type: string }[]).map((b) => b.type)).toEqual(["text"]);
   });
+
+  it("saca el razonamiento posterior a una búsqueda pendiente y deja el anterior", () => {
+    const respuesta = {
+      stop_reason: "pause_turn",
+      content: [
+        { type: "thinking", thinking: "", signature: "a" },
+        { type: "server_tool_use", id: "srv_1", name: "web_search", input: {} },
+        { type: "thinking", thinking: "", signature: "b" },
+        { type: "text", text: "sigo" },
+      ],
+    };
+    const [turno] = mensajesDeCierre(respuesta as never, "busquedas");
+    expect(turno.content).toEqual([
+      { type: "thinking", thinking: "", signature: "a" },
+      { type: "text", text: "sigo" },
+    ]);
+  });
+
+  it("sin nada pendiente devuelve el turno tal cual", () => {
+    const content = [
+      { type: "thinking", thinking: "", signature: "a" },
+      { type: "text", text: "listo" },
+    ];
+    const [turno] = mensajesDeCierre({ stop_reason: "tool_use", content } as never, "busquedas");
+    expect(turno.content).toEqual(content);
+  });
 });

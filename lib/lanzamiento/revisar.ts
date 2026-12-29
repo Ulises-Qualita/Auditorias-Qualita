@@ -5,6 +5,7 @@ import { MAX_TERMINOS } from "@/lib/analysis/collectors/mercado";
 import { topeUsdAuditoria } from "@/lib/analysis/costo";
 import { MAX_ANUNCIANTES, MAX_MERCADOS } from "@/lib/analysis/lecturas";
 import { modeloDeAnalisis } from "@/lib/analysis/modelo";
+import { direccionPublica } from "@/lib/consola/direccion";
 import { consumoDeProveedores } from "@/lib/consola/proveedores";
 import { credencialesMP } from "@/lib/pagos/credenciales";
 import { ErrorMercadoPago, verificarCuenta } from "@/lib/pagos/mercadopago";
@@ -30,13 +31,14 @@ export async function revisarLanzamiento() {
     return !error;
   };
 
-  const [mp, consumo, modelo, hechos, pagos, secretos] = await Promise.all([
+  const [mp, consumo, modelo, hechos, pagos, secretos, direccion] = await Promise.all([
     credencialesMP(),
     consumoDeProveedores(),
     modeloDeAnalisis(admin),
     hechosManuales(),
     existe("pagos", "id"),
     existe("secretos", "clave"),
+    direccionPublica(),
   ]);
 
   let cuenta: EntradaLanzamiento["mp"]["cuenta"] = null;
@@ -52,6 +54,7 @@ export async function revisarLanzamiento() {
   const entrada: EntradaLanzamiento = {
     produccion: process.env.NODE_ENV === "production",
     appUrl,
+    baseAviso: direccion.base,
     mp: { origen: mp.origen, hayToken: !!mp.accessToken, hayAvisos: !!mp.webhookSecret, ilegible: mp.ilegible, cuenta },
     analisis: {
       live: analysisMode() === "live",

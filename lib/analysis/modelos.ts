@@ -12,9 +12,19 @@ export type ModeloDisponible = {
 
 export const MODELOS: readonly ModeloDisponible[] = [
   {
+    id: "claude-opus-5-6",
+    nombre: "Claude Opus 5.6",
+    desc: "El Opus más nuevo, al mismo precio que Opus 5.5. Todavía sin una auditoría real de prueba.",
+  },
+  {
+    id: "claude-sonnet-5-6",
+    nombre: "Claude Sonnet 5.6",
+    desc: "El Sonnet más nuevo, al mismo precio que Sonnet 5.5. Todavía sin una auditoría real de prueba.",
+  },
+  {
     id: "claude-opus-5-5",
     nombre: "Claude Opus 5.5",
-    desc: "El más capaz, y más barato que Opus 5. Mejor criterio para leer los hechos y escribir los hallazgos.",
+    desc: "El que se usó en las auditorías reales hasta ahora. Mejor criterio para leer los hechos y escribir los hallazgos.",
   },
   {
     id: "claude-sonnet-5-5",
@@ -48,12 +58,24 @@ export const MODELOS: readonly ModeloDisponible[] = [
   },
 ];
 
-/** Opus 5.5 y Haiku 5.5 piensan por defecto con esfuerzo "medium"; los demás
- *  modelos de la lista, con "high". Para que elegir uno nuevo no baje la
- *  profundidad de la auditoría sin que nadie lo decida, a esos dos se les pide
- *  "high" explícito. A los demás no se les manda nada (Haiku 4.5 rechaza el
+/** Opus 5.6, Sonnet 5.6, Opus 5.5 y Haiku 5.5 piensan por defecto con
+ *  esfuerzo "medium"; los demás modelos de la lista, con "high". Para que
+ *  elegir uno nuevo no baje la profundidad de la auditoría sin que nadie lo
+ *  decida, a esos se les pide "high" explícito. A los demás no se les manda nada (Haiku 4.5 rechaza el
  *  parámetro). Devuelve el fragmento listo para esparcir en el pedido. */
-const CON_ESFUERZO_EXPLICITO = ["claude-opus-5-5", "claude-haiku-5-5"];
+const CON_ESFUERZO_EXPLICITO = ["claude-opus-5-6", "claude-sonnet-5-6", "claude-opus-5-5", "claude-haiku-5-5"];
+
+/** Modelos que rechazan con un 400 ("bound to a different conversation") un
+ *  pedido en el que cambió algo anterior a su razonamiento: las herramientas,
+ *  el system o un mensaje viejo. Con ellos el cupo de búsquedas no se ajusta
+ *  entre llamadas (cambiaría `tools`): el tope se sigue cumpliendo porque, al
+ *  agotarse, la llamada siguiente va en modo cierre. En Opus 5.5 y los otros
+ *  5.5 el mismo cambio no da error. */
+const CHEQUEO_ESTRICTO = ["claude-opus-5-6", "claude-sonnet-5-6"];
+
+export function herramientasFijas(model: string): boolean {
+  return CHEQUEO_ESTRICTO.some((id) => model === id || model.startsWith(`${id}-`));
+}
 
 export function configEsfuerzo(model: string): { output_config?: { effort: "high" } } {
   return CON_ESFUERZO_EXPLICITO.some((id) => model === id || model.startsWith(`${id}-`))

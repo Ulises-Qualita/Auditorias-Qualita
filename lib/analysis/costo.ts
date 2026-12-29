@@ -15,6 +15,8 @@
  *  pagó. */
 export const PRECIOS: Record<string, Precio> = {
   // Opus 5.5 y Sonnet 5.5 leen el caché a 0,05x el input, no a 0,1x.
+  "claude-opus-5-6": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
+  "claude-sonnet-5-6": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
   "claude-opus-5-5": { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5 },
   "claude-sonnet-5-5": { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5 },
   // Haiku 5.5 cobra según el largo del prompt de CADA llamada (input + caché):

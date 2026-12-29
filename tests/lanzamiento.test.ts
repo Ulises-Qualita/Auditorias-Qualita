@@ -7,6 +7,7 @@ const { cifrar, descifrar } = await import("@/lib/seguridad/cifrado");
 const listo: EntradaLanzamiento = {
   produccion: true,
   appUrl: "https://auditoria.qualita.studio",
+  baseAviso: "https://auditoria.qualita.studio",
   mp: {
     origen: "consola",
     hayToken: true,

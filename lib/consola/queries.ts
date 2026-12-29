@@ -356,3 +356,28 @@ export async function diagnosticoCompleto(id: string): Promise<DiagnosticoDetall
     token: unoDe(share_tokens)?.token ?? null,
   };
 }
+
+export type PagoFila = {
+  id: string;
+  email: string;
+  monto: number;
+  estado: string;
+  mp_payment_id: string | null;
+  created_at: string;
+  pagado_en: string | null;
+  usado_en: string | null;
+  diagnostic_id: string | null;
+};
+
+/** Los últimos pagos, del más nuevo al más viejo. Tolera que falte
+ *  docs/migracion-pagos.sql (devuelve null y la pantalla lo explica). */
+export async function ultimosPagos(cantidad = 20): Promise<PagoFila[] | null> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from("pagos")
+    .select("id, email, monto, estado, mp_payment_id, created_at, pagado_en, usado_en, diagnostic_id")
+    .order("created_at", { ascending: false })
+    .limit(cantidad);
+  if (error) return null;
+  return data as PagoFila[];
+}

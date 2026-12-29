@@ -40,6 +40,7 @@ export function Sidebar({
 
   const cuenta: Item[] = [
     { href: "/app/consumo", label: "Consumo de APIs", icono: <IconoConsumo /> },
+    { href: "/app/pagos", label: "Pagos", icono: <IconoPagos /> },
     { href: "/app/lanzamiento", label: "Lanzamiento", icono: <IconoLanzamiento /> },
     { href: "/app/configuracion", label: "Configuración", icono: <IconoConfig /> },
     { href: "/app/mails", label: "Prueba de mails", icono: <IconoMail /> },
@@ -179,6 +180,15 @@ function IconoMail() {
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
       <rect x="3" y="5" width="18" height="14" rx="2" />
       <path d="M3 7l9 6 9-6" />
+    </svg>
+  );
+}
+
+function IconoPagos() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2.5" y="5" width="19" height="14" rx="2" />
+      <path d="M2.5 10h19M6.5 15h4" />
     </svg>
   );
 }

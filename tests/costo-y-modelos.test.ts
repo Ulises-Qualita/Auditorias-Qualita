@@ -11,7 +11,7 @@ import {
   topeUsdAuditoria,
   usoInicial,
 } from "@/lib/analysis/costo";
-import { configEsfuerzo, esModeloDisponible, MODELOS } from "@/lib/analysis/modelos";
+import { configEsfuerzo, esModeloDisponible, herramientasFijas, MODELOS } from "@/lib/analysis/modelos";
 import { conBusquedasRestantes, topeBusquedas } from "@/lib/analysis/websearch";
 
 describe("modelos y precios", () => {
@@ -38,6 +38,8 @@ describe("modelos y precios", () => {
     expect(configEsfuerzo("claude-opus-5-5")).toEqual({ output_config: { effort: "high" } });
     expect(configEsfuerzo("claude-haiku-5-5")).toEqual({ output_config: { effort: "high" } });
     expect(configEsfuerzo("claude-haiku-4-5")).toEqual({});
+    expect(configEsfuerzo("claude-opus-5-6")).toEqual({ output_config: { effort: "high" } });
+    expect(configEsfuerzo("claude-sonnet-5-6")).toEqual({ output_config: { effort: "high" } });
     expect(configEsfuerzo("claude-opus-5")).toEqual({});
     // Un prefijo parecido no debe colarse.
     expect(configEsfuerzo("claude-opus-5-50")).toEqual({});
@@ -136,5 +138,15 @@ describe("búsquedas web", () => {
     const tools = [{ type: "web_search_20260318", name: "web_search", max_uses: 28 }] as never;
     const [web] = conBusquedasRestantes(tools, -3) as { max_uses: number }[];
     expect(web.max_uses).toBe(1);
+  });
+});
+
+describe("modelos 5.6", () => {
+  it("están en la lista y con las herramientas fijas; Opus 5.5 no", () => {
+    expect(esModeloDisponible("claude-opus-5-6")).toBe(true);
+    expect(esModeloDisponible("claude-sonnet-5-6")).toBe(true);
+    expect(herramientasFijas("claude-opus-5-6")).toBe(true);
+    expect(herramientasFijas("claude-sonnet-5-6")).toBe(true);
+    expect(herramientasFijas("claude-opus-5-5")).toBe(false);
   });
 });

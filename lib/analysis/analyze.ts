@@ -20,7 +20,7 @@ import { completarLecturas, fusionar, pedidoDeRevision } from "./revision";
 import { aplicarRubrica } from "./rubrica";
 import { buildMockOutput, MOCK_ANALYSIS_VERSION } from "./mock";
 import { modeloDeAnalisis } from "./modelo";
-import { configEsfuerzo } from "./modelos";
+import { configEsfuerzo, herramientasFijas } from "./modelos";
 import { buildSystemPrompt, buildUserMessage, type CompanyForAnalysis } from "./prompt";
 import { analysisOutput, type AnalysisOutput } from "./schema";
 import { computeScores } from "./score";
@@ -869,11 +869,20 @@ export function mensajesDeCierre(
       bloque.type === "server_tool_use" && !conResultado.has(bloque.id) ? [bloque.id] : [],
     ),
   );
-  const contenido = respuesta.content.filter((bloque) => {
-    if (bloque.type === "server_tool_use" && pendientes.has(bloque.id)) return false;
+  const sacar = (bloque: Anthropic.ContentBlock) => {
+    if (bloque.type === "server_tool_use" && pendientes.has(bloque.id)) return true;
     const caller = "caller" in bloque ? bloque.caller : null;
-    return !(caller && "tool_id" in caller && pendientes.has(caller.tool_id));
-  });
+    return !!(caller && "tool_id" in caller && pendientes.has(caller.tool_id));
+  };
+  // El razonamiento que vino DESPUÉS de un bloque sacado se saca también: lo
+  // que tenía antes cambió, y en los modelos con chequeo estricto eso es un
+  // 400. Sacar el razonamiento más nuevo es válido; uno del medio, no.
+  const primeroSacado = respuesta.content.findIndex(sacar);
+  const contenido = respuesta.content.filter(
+    (bloque, i) =>
+      !sacar(bloque) &&
+      !(primeroSacado >= 0 && i > primeroSacado && (bloque.type === "thinking" || bloque.type === "redacted_thinking")),
+  );
   return [
     ...(contenido.length > 0 ? [{ role: "assistant" as const, content: contenido }] : []),
     { role: "user", content: [...lecturas, { type: "text", text: pedidoCierre(motivo) }] },
@@ -943,7 +952,7 @@ async function pedirAnalisis(
    *  si el tope de gasto no deja ni cerrar. */
   const completar = async (): Promise<Anthropic.Message | null> => {
     for (let pausas = 0, vueltas = 0; ; ) {
-      if (herramienta && !cerrando) {
+      if (herramienta && !cerrando && !herramientasFijas(model)) {
         herramientasLlamada = conBusquedasRestantes(herramientas, busquedasRestantes());
       }
       const respuesta = await getAnthropic()

@@ -55,6 +55,8 @@ export function topeBusquedas(): number {
  *  se pagan menos tokens). Los demás —hoy Haiku 4.5— usan la versión básica.
  *  Un id con fecha (`claude-haiku-4-5-20251001`) se compara por prefijo. */
 const MODELOS_TOOL_NUEVO = [
+  "claude-opus-5-6",
+  "claude-sonnet-5-6",
   "claude-opus-5-5",
   "claude-sonnet-5-5",
   "claude-haiku-5-5",

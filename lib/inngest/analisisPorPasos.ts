@@ -26,7 +26,7 @@ import {
   type Preparacion,
   type RunAnalysisResult,
 } from "@/lib/analysis/analyze";
-import { configEsfuerzo } from "@/lib/analysis/modelos";
+import { configEsfuerzo, herramientasFijas } from "@/lib/analysis/modelos";
 import type { Recorrido } from "@/lib/analysis/collectors/crawlSite";
 import type { DatosMercado } from "@/lib/analysis/collectors/mercado";
 import type { PageSpeedFacts } from "@/lib/analysis/collectors/pageSpeed";
@@ -166,7 +166,7 @@ export async function analizarPorPasos(
   const busquedasRestantes = () => conversacion.tope - uso().busquedasWeb;
 
   for (let n = 0; ; n += 1) {
-    if (conversacion.conBusqueda && !cerrando) {
+    if (conversacion.conBusqueda && !cerrando && !herramientasFijas(conversacion.modelo)) {
       herramientas = conBusquedasRestantes(conversacion.herramientas, busquedasRestantes());
     }
     // Los tipos del adaptador de Inngest son de una API vieja (no conocen
