@@ -268,6 +268,7 @@ export type DatosFormulario = {
   perfil: Partial<Perfil> | null;
   contact_whatsapp: string | null;
   contact_rol: string | null;
+  competidores: string[] | null;
 };
 
 /** Lo que cargó la empresa en el formulario. Va aparte y tolera el error: sin
@@ -276,7 +277,7 @@ export async function datosDelFormulario(diagnosticId: string): Promise<DatosFor
   const supabase = await createServerSupabase();
   const { data, error } = await supabase
     .from("diagnostics")
-    .select("companies(perfil, contact_whatsapp, contact_rol)")
+    .select("companies(perfil, contact_whatsapp, contact_rol, competidores)")
     .eq("id", diagnosticId)
     .maybeSingle();
   if (error) {

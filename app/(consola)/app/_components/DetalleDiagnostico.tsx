@@ -52,21 +52,28 @@ export async function DetalleDiagnostico({ id, vista }: { id: string; vista: Vis
 
   const [gasto, declarado, pago] = await Promise.all([
     gastoDeDiagnostico(id),
-    interno ? null : datosDelFormulario(id),
+    datosDelFormulario(id),
     interno ? null : pagoDelDiagnostico(id),
   ]);
-  const datos = declarado
-    ? [
-        ["Zona", declarado.perfil?.zona],
-        ["Facturación mensual", declarado.perfil?.facturacion],
-        ["Equipo comercial", declarado.perfil?.equipo],
-        ["Cierre de una venta", declarado.perfil?.cierre],
-        ["Inversión en marketing", declarado.perfil?.inversion],
-        ["Red principal", declarado.perfil?.red],
-        ["Pago", pago && `$${pago.monto.toLocaleString("es-AR")} · ${pago.estado}`],
-        ["Número en Mercado Pago", pago?.mp_payment_id],
-      ].filter((fila): fila is [string, string] => Boolean(fila[1]))
-    : [];
+  // Lo que se cargó en el formulario: el público (/diagnostico) o el de la
+  // consola (/app/internos/nuevo), que preguntan lo mismo. "Qué venden" se
+  // guarda en companies.industry.
+  const formulario = [
+    ["Qué venden", dg.empresa?.industry],
+    ["Zona", declarado?.perfil?.zona],
+    ["Red principal", declarado?.perfil?.red],
+    ["Competidores declarados", declarado?.competidores?.length ? declarado.competidores.join(" · ") : null],
+    ["Facturación mensual", declarado?.perfil?.facturacion],
+    ["Equipo comercial", declarado?.perfil?.equipo],
+    ["Cierre de una venta", declarado?.perfil?.cierre],
+    ["Inversión en marketing", declarado?.perfil?.inversion],
+    ["Rol de quien completó", interno ? null : declarado?.contact_rol],
+  ].filter((fila): fila is [string, string] => Boolean(fila[1]));
+  const datosPago = [
+    ["Pago", pago && `$${pago.monto.toLocaleString("es-AR")} · ${pago.estado}`],
+    ["Pagado", pago?.pagado_en ? new Date(pago.pagado_en).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" }) : null],
+    ["Número en Mercado Pago", pago?.mp_payment_id],
+  ].filter((fila): fila is [string, string] => Boolean(fila[1]));
 
   const empresa = dg.empresa;
   const nombre = empresa?.name ?? "Empresa sin nombre";
@@ -180,15 +187,26 @@ export async function DetalleDiagnostico({ id, vista }: { id: string; vista: Vis
               </div>
             </div>
 
-            {datos.length > 0 ? (
-              <dl className="mt-5 grid grid-cols-2 gap-x-6 gap-y-4 border-t border-linea2 pt-5 sm:grid-cols-3">
-                {datos.map(([etiqueta, valor]) => (
-                  <div key={etiqueta} className="min-w-0">
-                    <dt className="text-[0.76rem] text-tinta2">{etiqueta}</dt>
-                    <dd className="mt-0.5 text-[0.88rem] font-semibold break-words text-navy">{valor}</dd>
-                  </div>
-                ))}
-              </dl>
+            <div className="mt-5 border-t border-linea2 pt-5">
+              <p className="text-[0.72rem] font-semibold tracking-[0.08em] text-tinta2 uppercase">
+                Lo que se cargó en el formulario
+              </p>
+              {formulario.length > 0 ? (
+                <ListaDatos filas={formulario} />
+              ) : (
+                <p className="mt-1.5 text-[0.84rem] text-tinta2">
+                  {declarado === null
+                    ? "No se pudieron leer los datos del formulario."
+                    : "Nada: se generó con el formulario viejo o sin completar esos campos."}
+                </p>
+              )}
+            </div>
+
+            {datosPago.length > 0 ? (
+              <div className="mt-5 border-t border-linea2 pt-5">
+                <p className="text-[0.72rem] font-semibold tracking-[0.08em] text-tinta2 uppercase">Pago</p>
+                <ListaDatos filas={datosPago} />
+              </div>
             ) : null}
 
             <p className="mt-5 border-t border-linea2 pt-3 text-[0.76rem] text-tinta2">
@@ -301,4 +319,17 @@ function Puntaje({
 function normalizarUrl(website: string): string {
   const crudo = website.trim();
   return /^https?:\/\//i.test(crudo) ? crudo : `https://${crudo}`;
+}
+
+function ListaDatos({ filas }: { filas: [string, string][] }) {
+  return (
+    <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+      {filas.map(([etiqueta, valor]) => (
+        <div key={etiqueta} className="min-w-0">
+          <dt className="text-[0.76rem] text-tinta2">{etiqueta}</dt>
+          <dd className="mt-0.5 text-[0.88rem] font-semibold [overflow-wrap:anywhere] text-navy">{valor}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
