@@ -1,20 +1,25 @@
 import type { Metadata } from "next";
-import { Unbounded, DM_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
+// Las fuentes van en el repo (app/fonts, de Google Fonts, licencia OFL) y no
+// con next/font/google: en Vercel, Turbopack no pudo leer lo que Google le
+// devolvía ("next/font/google queries have exactly one entry") y el build se
+// caía. Son las variables del subset latin, el mismo que se pedía antes.
+
 // Unbounded: solo títulos, números grandes y destacados.
-const unbounded = Unbounded({
+const unbounded = localFont({
+  src: "./fonts/unbounded.woff2",
   variable: "--font-unbounded",
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
+  weight: "200 900",
   display: "swap",
 });
 
 // DM Sans: todo el cuerpo, labels, tablas y botones.
-const dmSans = DM_Sans({
+const dmSans = localFont({
+  src: "./fonts/dm-sans.woff2",
   variable: "--font-dm-sans",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: "100 1000",
   display: "swap",
 });
 

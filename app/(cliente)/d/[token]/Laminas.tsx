@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import Image from "next/image";
-import { Mulish } from "next/font/google";
+import localFont from "next/font/local";
 
 import type { CanalPuntuado } from "@/lib/analysis/score";
 import type { ConsultasInforme, Deteccion, HechosInforme, MarcaInforme, SitiosInforme } from "@/lib/diagnostico/hechos";
@@ -34,11 +34,13 @@ import s from "./informe.module.css";
 
 // Mulish solo para el informe: `next/font` la scopea a donde se usa la
 // variable, así que el resto del sitio no la descarga.
-const mulish = Mulish({
+// En el repo, como las de app/layout.tsx (ahí está el porqué).
+const mulish = localFont({
+  src: [
+    { path: "../../../fonts/mulish.woff2", weight: "200 1000", style: "normal" },
+    { path: "../../../fonts/mulish-italic.woff2", weight: "200 1000", style: "italic" },
+  ],
   variable: "--font-mulish",
-  subsets: ["latin"],
-  weight: ["300", "400", "600", "700", "800", "900"],
-  style: ["normal", "italic"],
   display: "swap",
 });
 
