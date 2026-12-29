@@ -42,7 +42,6 @@ export type EntradaLanzamiento = {
   pagespeed: boolean;
   mail: { resend: boolean; remitente: boolean };
   inngest: boolean;
-  captcha: boolean;
   tablas: { pagos: boolean; secretos: boolean };
   precio: string;
   hechos: string[];
@@ -215,16 +214,6 @@ export function evaluar(e: EntradaLanzamiento): ItemLanzamiento[] {
         ? "Faltan INNGEST_EVENT_KEY e INNGEST_SIGNING_KEY: las auditorías quedarían en espera para siempre."
         : "En local no hacen falta. En Vercel, instalar la integración de Inngest (carga INNGEST_EVENT_KEY e INNGEST_SIGNING_KEY).",
   });
-  items.push({
-    id: "captcha",
-    grupo: "Sitio y mails",
-    titulo: "Captcha de Cloudflare en el formulario",
-    estado: e.captcha ? "ok" : "aviso",
-    detalle: e.captcha
-      ? "Encendido."
-      : "Apagado. Opcional: el pago ya frena los abusos, pero suma protección contra bots (NEXT_PUBLIC_TURNSTILE_SITE_KEY y TURNSTILE_SECRET_KEY).",
-  });
-
   for (const m of MANUALES) {
     const hecho = e.hechos.includes(m.id);
     items.push({ ...m, estado: hecho ? "ok" : "manual", hecho });

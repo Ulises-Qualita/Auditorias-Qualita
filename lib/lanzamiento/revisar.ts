@@ -67,7 +67,6 @@ export async function revisarLanzamiento() {
     pagespeed: env("PAGESPEED_API_KEY"),
     mail: { resend: env("RESEND_API_KEY"), remitente: env("EMAIL_FROM") },
     inngest: env("INNGEST_EVENT_KEY") && env("INNGEST_SIGNING_KEY"),
-    captcha: env("NEXT_PUBLIC_TURNSTILE_SITE_KEY") && env("TURNSTILE_SECRET_KEY"),
     tablas: { pagos, secretos },
     precio: PRECIO_TEXTO,
     hechos,

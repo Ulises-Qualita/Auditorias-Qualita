@@ -59,7 +59,7 @@ export function CostoDelAnalisis({ gasto }: { gasto: GastoDiagnostico | null }) 
   );
 }
 
-/** Los totales, para el panel. */
+/** Los totales, para Consumo de APIs. */
 export function GastoApi({ gasto }: { gasto: GastoGlobal | null }) {
   if (gasto === null) {
     return (
@@ -114,7 +114,7 @@ function Titulo() {
   return (
     <p className="flex items-center gap-2 text-[0.7rem] font-bold tracking-[0.12em] text-magenta uppercase">
       <span aria-hidden="true" className="block h-px w-4 bg-coral" />
-      Gasto de la API
+      Gasto en Anthropic (Claude)
     </p>
   );
 }

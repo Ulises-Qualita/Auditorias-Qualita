@@ -10,7 +10,7 @@ vi.mock("@/lib/supabase/server", () => ({
   createServerSupabase: async () => ({ auth: { getUser: async () => ({ data: { user: s.user } }) } }),
 }));
 
-const { enviarMailDePrueba, configuracionFaltante } = await import("@/lib/email/informeListo");
+const { enviarMailDePrueba, configuracionFaltante, conNombre } = await import("@/lib/email/informeListo");
 const { informeDeEjemplo } = await import("@/lib/diagnostico/ejemplo");
 const { parseResults } = await import("@/lib/diagnostico/results");
 const { enviarPrueba } = await import("@/app/(consola)/app/mails/actions");
@@ -107,5 +107,14 @@ describe("acción enviarPrueba", () => {
   it("con sesión: envía y devuelve el id de Resend", async () => {
     expect(await enviarPrueba(" X@Y.com ")).toEqual({ ok: true, id: "re_123" });
     expect(cuerpoEnviado().to).toEqual(["x@y.com"]);
+  });
+});
+
+describe("remitente", () => {
+  it("siempre sale como Qualita Studio, con la dirección de EMAIL_FROM", () => {
+    expect(conNombre("auditorias@qualita.studio")).toBe("Qualita Studio <auditorias@qualita.studio>");
+    expect(conNombre(" auditorias@qualita.studio ")).toBe("Qualita Studio <auditorias@qualita.studio>");
+    expect(conNombre("auditorias <auditorias@qualita.studio>")).toBe("Qualita Studio <auditorias@qualita.studio>");
+    expect(conNombre("")).toBe("");
   });
 });

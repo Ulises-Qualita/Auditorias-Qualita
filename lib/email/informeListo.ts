@@ -16,9 +16,9 @@ import { comoSeEscribe } from "@/lib/diagnostico/nombre";
  *  Variables:
  *  - RESEND_API_KEY: sin ella no se envía nada (queda un warning). En local
  *    permite correr el flujo entero sin mandar mails reales.
- *  - EMAIL_FROM: remitente, con un dominio verificado en Resend. Mejor con
- *    nombre de persona que genérico: ayuda a que Gmail no lo mande a
- *    Promociones. Ej: "Ulises de Qualita <ulises@qualita.studio>".
+ *  - EMAIL_FROM: la dirección que manda, con un dominio verificado en Resend
+ *    (ej. auditorias@qualita.studio). El nombre lo pone el código: siempre
+ *    "Qualita Studio" (conNombre).
  *  - APP_URL: la URL pública de la app, para armar el link. El job corre
  *    fuera de un request, así que no hay `origin` del que sacarla. */
 
@@ -45,10 +45,22 @@ export function configuracionFaltante(): string[] {
   ].filter((v): v is string => Boolean(v));
 }
 
+/** El nombre que ve quien recibe el mail. */
+export const NOMBRE_REMITENTE = "Qualita Studio";
+
+/** El remitente siempre se ve como "Qualita Studio": de EMAIL_FROM se usa
+ *  solo la dirección. Cargado como email solo (auditorias@…), Gmail mostraba
+ *  "auditorias"; si trae otro nombre, se reemplaza. */
+export function conNombre(remitente: string): string {
+  const limpio = remitente.trim();
+  const direccion = limpio.match(/<([^<>]+)>/)?.[1]?.trim() ?? limpio;
+  return direccion ? `${NOMBRE_REMITENTE} <${direccion}>` : "";
+}
+
 export function configuracion() {
   return {
     apiKey: process.env.RESEND_API_KEY?.trim() ?? "",
-    remitente: process.env.EMAIL_FROM?.trim() ?? "",
+    remitente: conNombre(process.env.EMAIL_FROM ?? ""),
     appUrl: process.env.APP_URL?.trim().replace(/\/+$/, "") ?? "",
   };
 }

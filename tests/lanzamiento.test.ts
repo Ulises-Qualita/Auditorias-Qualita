@@ -24,7 +24,6 @@ const listo: EntradaLanzamiento = {
   pagespeed: true,
   mail: { resend: true, remitente: true },
   inngest: true,
-  captcha: true,
   tablas: { pagos: true, secretos: true },
   precio: "$90.000",
   hechos: MANUALES.map((m) => m.id),
