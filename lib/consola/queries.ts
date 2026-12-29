@@ -381,3 +381,84 @@ export async function ultimosPagos(cantidad = 20): Promise<PagoFila[] | null> {
   if (error) return null;
   return data as PagoFila[];
 }
+
+/* ----------------------------------------------------------------
+ * Auditorías pagas
+ * ---------------------------------------------------------------- */
+
+export type AuditoriaPaga = {
+  pagoId: string;
+  email: string;
+  monto: number;
+  estadoPago: string;
+  simulado: boolean;
+  pagadoEn: string | null;
+  creadoEn: string;
+  diagnostico: {
+    id: string;
+    created_at: string;
+    status: string;
+    lead_status: EstadoLead | null;
+    score_general: number | null;
+  } | null;
+  empresa:
+    | (EmpresaFila & { contact_whatsapp: string | null; contact_rol: string | null; perfil: Partial<Perfil> | null })
+    | null;
+};
+
+type EmpresaCruda = EmpresaFila & { contact_whatsapp: string | null; contact_rol: string | null; perfil: unknown };
+type PagoCrudo = {
+  id: string;
+  email: string;
+  monto: number;
+  estado: string;
+  mp_payment_id: string | null;
+  created_at: string;
+  pagado_en: string | null;
+  diagnostics: DiagCrudo | DiagCrudo[] | null;
+};
+type DiagCrudo = NonNullable<AuditoriaPaga["diagnostico"]> & { companies: EmpresaCruda | EmpresaCruda[] | null };
+
+/** Las auditorías que entraron pagando: un pago acreditado (o devuelto) con su
+ *  auditoría, si ya completaron el formulario. Los pagos pendientes no entran:
+ *  todavía no son clientes. Tolera que falte docs/migracion-pagos.sql o
+ *  docs/migracion-formulario.sql (devuelve null y la pantalla lo explica). */
+export async function listarAuditoriasPagas(): Promise<AuditoriaPaga[] | null> {
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase
+    .from("pagos")
+    .select(
+      `id, email, monto, estado, mp_payment_id, created_at, pagado_en,
+       diagnostics(id, created_at, status, lead_status, score_general,
+         companies(${COLUMNAS_EMPRESA}, contact_whatsapp, contact_rol, perfil))`,
+    )
+    .in("estado", ["pagado", "devuelto"])
+    .order("pagado_en", { ascending: false, nullsFirst: false });
+  if (error) {
+    console.warn(`[consola] no se pudieron leer las auditorías pagas: ${error.message}`);
+    return null;
+  }
+  return ((data ?? []) as unknown as PagoCrudo[]).map((p) => {
+    const diag = unoDe(p.diagnostics);
+    const empresa = diag ? unoDe(diag.companies) : null;
+    return {
+      pagoId: p.id,
+      email: p.email,
+      monto: p.monto,
+      estadoPago: p.estado,
+      simulado: !!p.mp_payment_id?.startsWith("simulado-"),
+      pagadoEn: p.pagado_en,
+      creadoEn: p.created_at,
+      diagnostico: diag
+        ? {
+            id: diag.id,
+            created_at: diag.created_at,
+            status: diag.status,
+            lead_status: diag.lead_status,
+            score_general: diag.score_general,
+          }
+        : null,
+      empresa: empresa ? { ...empresa, perfil: leerPerfil(empresa.perfil) } : null,
+    };
+  });
+}

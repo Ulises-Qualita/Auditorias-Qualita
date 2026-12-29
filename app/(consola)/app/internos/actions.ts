@@ -5,6 +5,19 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { exigirEquipo } from "@/lib/consola/sesion";
+import {
+  CIERRE,
+  EQUIPO,
+  FACTURACION,
+  INVERSION,
+  OTRA_PROVINCIA,
+  PROVINCIAS,
+  provinciaDe,
+  VENDE,
+  ZONAS,
+  type Perfil,
+} from "@/lib/diagnostico/perfil";
+import { esRedValida, LARGOS, normalizarRed, sanitizarCompetidores } from "@/lib/diagnostico/validacion";
 import { diagnosticRequested, inngest } from "@/lib/inngest/client";
 
 /** Alta de un diagnóstico interno desde la consola.
@@ -12,7 +25,7 @@ import { diagnosticRequested, inngest } from "@/lib/inngest/client";
  *  Es el mismo circuito que `POST /api/diagnostics` (empresa → diagnóstico en
  *  pending → token → evento de Inngest) con tres diferencias deliberadas:
  *
- *  1. Solo el paso 1 del form: sin contacto. Como el índice único de
+ *  1. Los datos de la empresa y del negocio del form nuevo, sin contacto. Como el índice único de
  *     companies es sobre lower(contact_email) y un NULL no choca con otro
  *     NULL, no hay límite de uno por email.
  *  2. Escribe con la SESIÓN, no con la secret key: las policies de INSERT de
@@ -20,17 +33,34 @@ import { diagnosticRequested, inngest } from "@/lib/inngest/client";
  *     fila salga con origen 'consola' y firmada por quien la crea.
  *  3. Queda con origen 'consola', así no se mezcla con los leads. */
 
-// Más laxo que el paso 1 de app/api/diagnostics/route.ts a propósito: ahí todo
-// es obligatorio, acá solo el nombre. Un alta interna se carga con lo poco que
-// se sabe de la empresa y el equipo asume el costo de un informe sin contexto.
-// `province` guarda la localidad con su provincia, igual que en el form.
-const schema = z.object({
-  name: z.string().trim().min(1, "Falta el nombre de la empresa"),
-  website: z.string().trim().url("El sitio no es una URL válida").optional().or(z.literal("")),
-  industry: z.string().trim().optional(),
-  province: z.string().trim().optional(),
-  client_type: z.enum(["mayorista", "minorista", "ambos"]).optional(),
-});
+// Mismas opciones que app/api/diagnostics/route.ts, pero más laxo a propósito:
+// ahí todo es obligatorio, acá solo el nombre. Un alta interna se carga con lo
+// poco que se sabe de la empresa y el equipo asume el costo de un informe sin
+// contexto. Lo que no se carga no va al perfil (Claude no lo inventa).
+const opcional = <T extends readonly [string, ...string[]]>(valores: T) =>
+  z.enum(valores).optional().or(z.literal("").transform(() => undefined));
+
+const schema = z
+  .object({
+    name: z.string().trim().min(1, "Falta el nombre de la empresa").max(LARGOS.name),
+    website: z.string().trim().max(LARGOS.website).url("El sitio no es una URL válida").optional().or(z.literal("")),
+    red: z
+      .string()
+      .trim()
+      .max(LARGOS.red)
+      .transform(normalizarRed)
+      .refine((v) => v === "" || esRedValida(v), "La red social no es válida")
+      .optional(),
+    vende: opcional(VENDE),
+    zona: opcional(ZONAS),
+    provincia: opcional(PROVINCIAS),
+    facturacion: opcional(FACTURACION),
+    equipo: opcional(EQUIPO),
+    cierre: opcional(CIERRE),
+    inversion: opcional(INVERSION),
+    competidores: z.array(z.string().max(LARGOS.competidor)).max(20).optional(),
+  })
+  .refine((d) => d.zona !== OTRA_PROVINCIA || !!d.provincia, { message: "Falta la provincia", path: ["provincia"] });
 
 export type ResultadoAlta = { ok: false; error: string };
 
@@ -43,14 +73,29 @@ export async function generarDiagnostico(datos: unknown): Promise<ResultadoAlta>
 
   const { supabase, email } = await exigirEquipo();
 
+  const zona = data.zona === OTRA_PROVINCIA ? data.provincia : data.zona;
+  const perfil: Partial<Perfil> = Object.fromEntries(
+    Object.entries({
+      red: data.red || undefined,
+      zona,
+      facturacion: data.facturacion,
+      equipo: data.equipo,
+      cierre: data.cierre,
+      inversion: data.inversion,
+    }).filter(([, v]) => typeof v === "string" && v),
+  );
+  const competidores = sanitizarCompetidores(data.competidores);
+
   const { data: company, error: companyError } = await supabase
     .from("companies")
     .insert({
       name: data.name,
       website: data.website || null,
-      industry: data.industry || null,
-      province: data.province || null,
-      client_type: data.client_type || null,
+      // Igual que el form público: qué venden ocupa el lugar del rubro.
+      industry: data.vende ?? null,
+      province: data.zona ? provinciaDe(data.zona, data.provincia) : null,
+      perfil: Object.keys(perfil).length > 0 ? perfil : null,
+      competidores: competidores.length > 0 ? competidores : null,
     })
     .select("id")
     .single();

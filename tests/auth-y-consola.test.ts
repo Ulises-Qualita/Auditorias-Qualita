@@ -129,6 +129,36 @@ describe("server actions de la consola", () => {
     expect(s.send).not.toHaveBeenCalled();
   });
 
+  it("generarDiagnostico guarda el perfil del form nuevo, sin lo que no se cargó", async () => {
+    const cliente = supabaseFalso({ companies: { data: { id: "c1" } }, diagnostics: { data: { id: UUID } } });
+    s.cliente = cliente;
+    await generarDiagnostico({
+      name: "Acme",
+      website: "https://acme.com",
+      red: "acme",
+      vende: "Servicio",
+      zona: "Otra provincia",
+      provincia: "Córdoba",
+      facturacion: "",
+      equipo: "1 a 2 personas",
+      competidores: ["Rival", "", "rival"],
+    }).catch(() => {}); // redirect() tira al terminar bien
+    const alta = cliente.llamadas.find((l) => l.tabla === "companies" && l.metodo === "insert");
+    expect(alta?.args[0]).toEqual({
+      name: "Acme",
+      website: "https://acme.com",
+      industry: "Servicio",
+      province: "Córdoba",
+      perfil: { red: "@acme", zona: "Córdoba", equipo: "1 a 2 personas" },
+      competidores: ["Rival"],
+    });
+  });
+
+  it("generarDiagnostico rechaza una opción que no está en el form", async () => {
+    expect(await generarDiagnostico({ name: "Acme", vende: "Cualquier cosa" })).toMatchObject({ ok: false });
+    expect(await generarDiagnostico({ name: "Acme", zona: "Otra provincia" })).toEqual({ ok: false, error: "Falta la provincia" });
+  });
+
   it("guardarModelo rechaza un id fuera de la lista", async () => {
     expect(await guardarModelo("gpt-5")).toEqual({ ok: false, error: "Modelo inválido." });
     expect(await guardarModelo({ id: "x" })).toEqual({ ok: false, error: "Modelo inválido." });
