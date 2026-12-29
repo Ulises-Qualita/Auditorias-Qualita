@@ -135,7 +135,7 @@ export function informeDeEjemplo() {
   const results = {
     ...output,
     activos: completarActivos(output.activos, FACTS_EJEMPLO),
-    captacion: completarCaptacion(output.captacion, []),
+    captacion: completarCaptacion(output.captacion, [], []),
     analysis_source: "mock" as const,
     facts: FACTS_EJEMPLO,
     a_validar: FACTS_EJEMPLO.warnings,

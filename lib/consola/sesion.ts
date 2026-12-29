@@ -24,3 +24,11 @@ export async function exigirEquipo() {
 
   return { supabase, email: user.email.toLowerCase() };
 }
+
+/** Lo mismo sin tirar: para las páginas públicas que el equipo ve distinto. */
+export async function esEquipo(): Promise<boolean> {
+  return exigirEquipo().then(
+    () => true,
+    () => false,
+  );
+}

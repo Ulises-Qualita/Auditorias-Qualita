@@ -175,7 +175,7 @@ estructura (lámina 9: las lógicas con las que se puede ordenar el sitio)
 
 seo (lámina 10: Google orgánico)
 - titulo y conclusion como cualquier lámina. grupo_a (máx 40): el título de la columna donde la empresa ya juega ("Busca el material"); grupo_b (máx 46): donde no ("Busca por zona, uso o tipo de proveedor").
-- rankings: hasta 12, repartidos en las dos columnas con "grupo". "posicion" (máx 34) corto: "entre los primeros", "en el mapa local", "no aparece · la ocupa X".
+- rankings: hasta 10, repartidos en las dos columnas con "grupo". "posicion" (máx 34) corto: "entre los primeros", "en el mapa local", "no aparece · la ocupa X".
 - nota: dónde y cuándo se buscó.
 
 google_ads y meta_ads (láminas 11 y 12)

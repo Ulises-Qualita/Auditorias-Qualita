@@ -4,19 +4,25 @@ import Link from "next/link";
 import { useRef, type ReactNode } from "react";
 import { WHATSAPP_QUALITA } from "./contacto";
 
-/** Mientras esté en false, los CTA de la landing abren un aviso en vez de ir a
- *  /pagar. Para volver a vender, pasarlo a true. /pagar sigue andando si se
- *  entra directo (lo usa el equipo para probar). */
-const AUDITORIAS_DISPONIBLES = false;
-
 /** CTA "Pedir mi auditoría" de la landing.
  *
  *  `<dialog>` nativo con showModal(), como `EliminarFila` de la consola: va al
- *  top layer, atrapa el foco y cierra con Escape sin código extra. */
-export function CtaAuditoria({ className, children }: { className: string; children: ReactNode }) {
+ *  top layer, atrapa el foco y cierra con Escape sin código extra.
+ *
+ *  `disponible` sale del botón de /app/lanzamiento: cerrado, el CTA abre un
+ *  aviso en vez de ir a /pagar. */
+export function CtaAuditoria({
+  className,
+  children,
+  disponible,
+}: {
+  className: string;
+  children: ReactNode;
+  disponible: boolean;
+}) {
   const dialogo = useRef<HTMLDialogElement>(null);
 
-  if (AUDITORIAS_DISPONIBLES) {
+  if (disponible) {
     return (
       <Link href="/pagar" className={className}>
         {children}

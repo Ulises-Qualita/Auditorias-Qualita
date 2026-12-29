@@ -1,11 +1,15 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 
+import { credencialesMP, type CuentaMP } from "./credenciales";
+
 /** La API de Mercado Pago (Checkout Pro), por HTTP directo.
  *
- *  Variables, las dos del panel "Tus integraciones" y solo del servidor:
- *  - MERCADOPAGO_ACCESS_TOKEN: sin ella no se puede cobrar.
- *  - MERCADOPAGO_WEBHOOK_SECRET: la clave que firma los avisos. */
+ *  Las dos claves salen del panel "Tus integraciones" de la cuenta que cobra y
+ *  se cargan en /app/configuracion (ver credenciales.ts); si no hay ninguna
+ *  cargada ahí, se usan MERCADOPAGO_ACCESS_TOKEN y MERCADOPAGO_WEBHOOK_SECRET:
+ *  - el Access Token: sin él no se puede cobrar.
+ *  - la clave secreta de los avisos (webhooks): la que firma cada aviso. */
 
 const API = "https://api.mercadopago.com";
 
@@ -27,11 +31,11 @@ export class ErrorMercadoPago extends Error {
   }
 }
 
-export const cobrosConfigurados = () => Boolean(process.env.MERCADOPAGO_ACCESS_TOKEN?.trim());
+export const cobrosConfigurados = async () => Boolean((await credencialesMP()).accessToken);
 
-async function pedir<T>(ruta: string, init: RequestInit = {}): Promise<T> {
-  const clave = process.env.MERCADOPAGO_ACCESS_TOKEN?.trim();
-  if (!clave) throw new ErrorMercadoPago("Falta MERCADOPAGO_ACCESS_TOKEN");
+async function pedir<T>(ruta: string, init: RequestInit = {}, token?: string): Promise<T> {
+  const clave = token ?? (await credencialesMP()).accessToken;
+  if (!clave) throw new ErrorMercadoPago("Falta la cuenta de Mercado Pago");
   let res: Response;
   try {
     res = await fetch(`${API}${ruta}`, {
@@ -84,6 +88,20 @@ export async function crearCobro(pago: {
 
 export function leerPago(id: string): Promise<PagoMP> {
   return pedir<PagoMP>(`/v1/payments/${encodeURIComponent(id)}`);
+}
+
+/** De quién es un Access Token. Lo pregunta antes de guardarlo, para que la
+ *  consola muestre a qué cuenta va la plata. 401/403 = clave rechazada. */
+export async function verificarCuenta(token: string): Promise<CuentaMP> {
+  const yo = await pedir<{ id?: number; nickname?: string; email?: string; site_id?: string }>("/users/me", {}, token);
+  if (typeof yo.id !== "number") throw new ErrorMercadoPago("Mercado Pago no dijo de quién es la cuenta");
+  return {
+    id: yo.id,
+    nickname: yo.nickname ?? null,
+    email: yo.email ?? null,
+    site_id: yo.site_id ?? null,
+    prueba: token.startsWith("TEST-"),
+  };
 }
 
 /** Los pagos hechos contra un cobro, del más nuevo al más viejo. */

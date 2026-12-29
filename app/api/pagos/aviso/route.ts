@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 
+import { credencialesMP } from "@/lib/pagos/credenciales";
 import { ErrorMercadoPago, firmaValida } from "@/lib/pagos/mercadopago";
 import { aplicarPagoPorId } from "@/lib/pagos/pagos";
 
@@ -11,9 +12,9 @@ export const maxDuration = 30;
  *  el número de pago: el estado y el monto se le preguntan a su API. Si algo
  *  falla se contesta 500 y Mercado Pago lo vuelve a mandar. */
 export async function POST(req: Request) {
-  const secreto = process.env.MERCADOPAGO_WEBHOOK_SECRET?.trim();
+  const secreto = (await credencialesMP()).webhookSecret;
   if (!secreto) {
-    console.error("[pagos] falta MERCADOPAGO_WEBHOOK_SECRET: se rechaza el aviso");
+    console.error("[pagos] falta la clave de los avisos de Mercado Pago: se rechaza el aviso");
     return new NextResponse(null, { status: 503 });
   }
   if (!firmaValida(req, secreto)) {

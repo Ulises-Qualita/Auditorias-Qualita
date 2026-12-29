@@ -486,7 +486,7 @@ export async function guardarAnalisis(
       // dejó el hueco (ver completar.ts): las tarjetas del punto de partida y
       // el formulario del competidor.
       activos: completarActivos(parsed.activos, factsLimpios),
-      captacion: completarCaptacion(parsed.captacion, lecturas),
+      captacion: completarCaptacion(parsed.captacion, lecturas, (parsed.mapa_sector ?? []).map((c) => c.sitio)),
       // Marca de origen: en la consola un informe de prueba tiene que
       // distinguirse de uno real de un vistazo.
       analysis_source: modo === "mock" ? ("mock" as const) : ("claude" as const),

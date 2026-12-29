@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { SiteFacts } from "./collect";
+import { normalizarDominio } from "./collectors/checkDmarc";
 import type { LecturaPagina } from "./lecturas";
 import { esDeOtraLamina } from "./repeticiones";
 import type { AnalysisOutput } from "./schema";
@@ -82,12 +83,16 @@ function candidatosDeFacts(facts: SiteFacts): Activos {
 export function completarCaptacion(
   captacion: Captacion | null | undefined,
   lecturas: LecturaPagina[],
+  /** Los sitios de los competidores que quedaron en el mapa: uno que se leyó y
+   *  se descartó no puede aparecer acá como la vara. */
+  comparados: Array<string | null | undefined>,
 ): Captacion | null | undefined {
   if (!captacion || captacion.competidor) return captacion;
+  const dominios = new Set(comparados.map((sitio) => (sitio ? normalizarDominio(sitio) : null)));
 
   const conFormulario = lecturas.find(
     (lectura) =>
-      lectura.para === "competidor" && lectura.ok && (lectura.contacto?.campos.length ?? 0) > 0,
+      lectura.para === "competidor" && lectura.ok && lectura.dominio !== null && dominios.has(lectura.dominio) && (lectura.contacto?.campos.length ?? 0) > 0,
   );
   if (!conFormulario) return captacion;
 

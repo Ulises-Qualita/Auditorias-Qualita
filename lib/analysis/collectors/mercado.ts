@@ -164,7 +164,7 @@ function ultimos30Dias() {
 /* ------------------------------------------------- Anuncios sobre la marca */
 
 /** Cada término gasta una búsqueda de SerpApi. */
-const MAX_TERMINOS = 4;
+export const MAX_TERMINOS = 4;
 const plano = (t: string) => t.normalize("NFD").replace(/[^a-zA-Z0-9]/g, "").toLowerCase();
 
 /** El nombre de la empresa y el de sus otros sitios, que suelen ser productos

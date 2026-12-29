@@ -12,7 +12,10 @@ const estado = vi.hoisted(() => ({
   equipo: vi.fn(),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => estado.cliente }));
-vi.mock("@/lib/consola/sesion", () => ({ exigirEquipo: estado.equipo }));
+vi.mock("@/lib/consola/sesion", () => ({
+  exigirEquipo: estado.equipo,
+  esEquipo: () => estado.equipo().then(() => true, () => false),
+}));
 vi.mock("@/lib/email/pagos", () => ({ avisarEquipo: estado.aviso, enviarLinkFormulario: estado.link }));
 
 const { aplicarPago } = await import("@/lib/pagos/pagos");
@@ -20,6 +23,7 @@ const { huellaDe } = await import("@/lib/seguridad/formulario");
 const { POST: avisar } = await import("@/app/api/pagos/aviso/route");
 const { GET: verSimular, POST: simular } = await import("@/app/api/pagos/simular/route");
 const { POST: comprar } = await import("@/app/api/pagos/route");
+const { cifrar } = await import("@/lib/seguridad/cifrado");
 
 const ID = "0b0e8a52-6f0c-4c47-9d5e-3f1f0a4b7c11";
 const fila = {
@@ -28,8 +32,12 @@ const fila = {
 };
 const mp = { id: 123, status: "approved", external_reference: ID, transaction_amount: 90000, currency_id: "ARS" };
 
-function base(pago: Resultado["data"], rpc: { data: unknown; error: unknown } = { data: "ok", error: null }) {
-  estado.cliente = supabaseFalso({ pagos: { data: pago } });
+function base(
+  pago: Resultado["data"],
+  rpc: { data: unknown; error: unknown } = { data: "ok", error: null },
+  otras: Record<string, Resultado> = {},
+) {
+  estado.cliente = supabaseFalso({ pagos: { data: pago }, app_settings: { data: { value: "abierto" } }, ...otras });
   estado.cliente.rpc.mockResolvedValue(rpc);
 }
 const cambios = () => estado.cliente!.llamadas.filter((l) => l.metodo === "update").map((l) => l.args[0] as Record<string, unknown>);
@@ -41,6 +49,8 @@ beforeEach(() => {
   vi.stubEnv("MERCADOPAGO_ACCESS_TOKEN", "clave-mp");
   vi.stubEnv("MERCADOPAGO_WEBHOOK_SECRET", "firma");
   vi.stubEnv("APP_URL", "https://app.test");
+  vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-de-prueba");
+  estado.equipo.mockReset().mockRejectedValue(new Error("No autorizado."));
   estado.aviso.mockReset().mockResolvedValue({ enviado: true });
   estado.link.mockReset().mockResolvedValue({ enviado: true });
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -191,6 +201,55 @@ describe("empezar una compra", () => {
     const res = await comprar(pedido({ email: "a@b.com" }));
     expect(res.status).toBe(502);
     expect(await res.text()).not.toContain("clave-mp");
+  });
+
+  it("con la venta cerrada solo compra el equipo con sesión", async () => {
+    const f = vi.fn<(...a: unknown[]) => Promise<Response>>(async () => Response.json({ init_point: "https://mp.test/pagar" }));
+    vi.stubGlobal("fetch", f);
+    base(fila, undefined, { app_settings: { data: { value: "cerrado" } } });
+    expect((await comprar(pedido({ email: "a@b.com" }))).status).toBe(403);
+    // Sin la fila (o sin la tabla) también está cerrado.
+    base(fila, undefined, { app_settings: { data: null } });
+    expect((await comprar(pedido({ email: "a@b.com" }))).status).toBe(403);
+    expect(f).not.toHaveBeenCalled();
+    estado.equipo.mockReset().mockResolvedValue({ email: "x@qualita.studio" });
+    expect((await comprar(pedido({ email: "a@b.com" }))).status).toBe(201);
+  });
+
+  it("la compra de prueba cobra $10 solo al equipo con sesión", async () => {
+    const f = vi.fn<(...a: unknown[]) => Promise<Response>>(async () => Response.json({ init_point: "https://mp.test/pagar" }));
+    vi.stubGlobal("fetch", f);
+    // "si" prende la compra de prueba (y no abre la venta).
+    // La fila que devuelve la base es la que se insertó: por $10.
+    base({ ...fila, monto: 10 }, undefined, { app_settings: { data: { value: "si" } } });
+    expect((await comprar(pedido({ email: "a@b.com" }))).status).toBe(403);
+    estado.equipo.mockReset().mockResolvedValue({ email: "x@qualita.studio" });
+    expect((await comprar(pedido({ email: "a@b.com", monto: 1 }))).status).toBe(201);
+    const insertado = estado.cliente!.llamadas.find((l) => l.tabla === "pagos" && l.metodo === "insert")!.args[0];
+    expect(insertado).toMatchObject({ monto: 10 });
+    expect(JSON.parse((f.mock.calls[0][1] as RequestInit).body as string).items[0].unit_price).toBe(10);
+  });
+
+  it("el equipo paga el precio normal si la compra de prueba está apagada", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ init_point: "https://mp.test/pagar" })));
+    estado.equipo.mockReset().mockResolvedValue({ email: "x@qualita.studio" });
+    base(fila, undefined, { app_settings: { data: { value: "abierto" } } });
+    await comprar(pedido({ email: "a@b.com" }));
+    expect(estado.cliente!.llamadas.find((l) => l.tabla === "pagos" && l.metodo === "insert")!.args[0]).toMatchObject({ monto: 90000 });
+  });
+
+  it("la cuenta cargada en la consola manda sobre la de las variables", async () => {
+    const f = vi.fn<(...a: unknown[]) => Promise<Response>>(async () => Response.json({ init_point: "https://mp.test/pagar" }));
+    vi.stubGlobal("fetch", f);
+    const valor = cifrar(JSON.stringify({ accessToken: "APP_USR-de-la-consola", webhookSecret: "firma-consola" }));
+    base(fila, undefined, { secretos: { data: { valor, detalle: null, updated_by: null, updated_at: null } } });
+    await comprar(pedido({ email: "a@b.com" }));
+    expect((f.mock.calls[0][1] as RequestInit).headers).toMatchObject({ authorization: "Bearer APP_USR-de-la-consola" });
+    // Guardada con otra clave de Supabase: no se puede leer y se vuelve a las variables.
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "otra-service-role");
+    f.mockClear();
+    await comprar(pedido({ email: "a@b.com" }));
+    expect((f.mock.calls[0][1] as RequestInit).headers).toMatchObject({ authorization: "Bearer clave-mp" });
   });
 
   it("la IP viaja como huella, igual para toda la red IPv6", () => {

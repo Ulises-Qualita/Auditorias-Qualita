@@ -1,3 +1,7 @@
+import type { Metadata } from "next";
+import { connection } from "next/server";
+
+import { productoAbierto } from "@/lib/lanzamiento/estado";
 import { PRECIO_TEXTO } from "@/lib/pagos/precio";
 import { Auras } from "./_components/Auras";
 import { CtaAuditoria } from "./_components/CtaAuditoria";
@@ -5,7 +9,17 @@ import { CtaAuditoria } from "./_components/CtaAuditoria";
 /** Landing de la vista empresa. Versión corta a propósito: hero, tres pasos y
  *  el cierre. Todo lo que promete es lo que el diagnóstico realmente hace hoy
  *  (sitio, Google, medición); las redes todavía no se piden ni se analizan. */
-export default function Landing() {
+/** Cerrado al público, Google no la indexa todavía. `connection()`: el
+ *  estado se lee en cada visita, no una vez al compilar (si no, el botón de
+ *  /app/lanzamiento no cambiaría la landing hasta el próximo deploy). */
+export async function generateMetadata(): Promise<Metadata> {
+  await connection();
+  return (await productoAbierto()) ? {} : { robots: { index: false, follow: false } };
+}
+
+export default async function Landing() {
+  await connection();
+  const disponible = await productoAbierto();
   return (
     <>
       <section className="relative overflow-hidden bg-dark px-[clamp(18px,5vw,32px)] py-[clamp(56px,10vw,96px)] text-white">
@@ -31,7 +45,7 @@ export default function Landing() {
           </p>
 
           <div className="mt-8 flex flex-wrap items-center gap-3">
-            <CtaAuditoria className="inline-flex items-center gap-2 rounded-full bg-[image:var(--grad)] px-7 py-3.5 text-[0.95rem] font-semibold text-white shadow-[0_6px_18px_rgba(181,12,197,.32)] transition hover:-translate-y-px">
+            <CtaAuditoria disponible={disponible} className="inline-flex items-center gap-2 rounded-full bg-[image:var(--grad)] px-7 py-3.5 text-[0.95rem] font-semibold text-white shadow-[0_6px_18px_rgba(181,12,197,.32)] transition hover:-translate-y-px">
               Pedir mi auditoría <Flecha />
             </CtaAuditoria>
           </div>
@@ -85,7 +99,7 @@ export default function Landing() {
             <p className="mt-3 max-w-[46ch] text-white/70">
               Un pago único de {PRECIO_TEXTO}. Lo que hagas con el informe, lo decidís vos.
             </p>
-            <CtaAuditoria className="mt-7 inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-[0.95rem] font-semibold text-navy transition hover:-translate-y-px">
+            <CtaAuditoria disponible={disponible} className="mt-7 inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-[0.95rem] font-semibold text-navy transition hover:-translate-y-px">
               Pedir mi auditoría <Flecha />
             </CtaAuditoria>
           </div>

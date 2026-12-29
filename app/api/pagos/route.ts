@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 
 import { LARGOS } from "@/lib/diagnostico/validacion";
+import { precioDeCompra, puedeComprar } from "@/lib/lanzamiento/estado";
 import { cobrosConfigurados, crearCobro } from "@/lib/pagos/mercadopago";
-import { PRECIO_ARS } from "@/lib/pagos/precio";
 import { esDeOtroSitio, huellaDe, ipDe, leerJsonConTope, permisoEnvio } from "@/lib/seguridad/formulario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -25,8 +25,11 @@ export async function POST(req: Request) {
   const datos = schema.safeParse(leido.body);
   if (!datos.success) return rechazo(datos.error.issues[0]?.message ?? "Datos inválidos", 400);
 
-  if (!cobrosConfigurados()) {
-    console.error("[pagos] falta MERCADOPAGO_ACCESS_TOKEN: no se puede cobrar");
+  // Con el producto cerrado solo compra el equipo (para probar con un pago real).
+  if (!(await puedeComprar())) return rechazo("Las auditorías todavía no están abiertas.", 403);
+
+  if (!(await cobrosConfigurados())) {
+    console.error("[pagos] falta la cuenta de Mercado Pago: no se puede cobrar");
     return rechazo("Los pagos no están disponibles en este momento. Escribinos y lo resolvemos.", 503);
   }
 
@@ -35,9 +38,11 @@ export async function POST(req: Request) {
   if (permiso === "ip") return rechazo("Hiciste varios intentos seguidos. Probá de nuevo en una hora.", 429);
   if (permiso !== "ok") return rechazo("No pudimos iniciar el pago. Probá en un momento.", 503);
 
+  // El precio de prueba del equipo lo decide el servidor, igual que el normal.
+  const { monto } = await precioDeCompra();
   const { data: pago, error } = await supabase
     .from("pagos")
-    .insert({ email: datos.data.email, monto: PRECIO_ARS })
+    .insert({ email: datos.data.email, monto })
     .select("id, codigo, email, monto")
     .single();
   if (error || !pago) {
