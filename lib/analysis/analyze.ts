@@ -17,6 +17,9 @@ import { completarMercado, fuentesDelCodigo, sinBarra } from "./completarMercado
 import { comoSeEscribe, textosDeMarca } from "@/lib/diagnostico/nombre";
 import { repeticiones } from "./repeticiones";
 import { completarLecturas, fusionar, pedidoDeRevision } from "./revision";
+import { avisoDeInstagram, consultarInstagram, INSTAGRAM_VERSION, type InstagramMedido } from "./collectors/instagram";
+import { completarInstagram, hayQueLeerMarca, leerMarca } from "./marca";
+import type { BloqueMarca } from "./marcaSchema";
 import { aplicarRubrica } from "./rubrica";
 import { buildMockOutput, MOCK_ANALYSIS_VERSION } from "./mock";
 import { modeloDeAnalisis } from "./modelo";
@@ -115,8 +118,11 @@ import {
  *  más cortos y el código mide qué dato aparece fuera de su lámina
  *  (repeticiones.ts) y pide reescribirlo. La nota de Google orgánico
  *  la calcula el código y solo con búsquedas de categoría (rubrica.ts): no es
- *  comparable con las anteriores. */
-export const ANALYSIS_VERSION = "analysis-2.10.0";
+ *  comparable con las anteriores.
+ *  2.11.0: Instagram consultado por código (collectors/instagram.ts) y dos
+ *  láminas nuevas, "Marca" e "Instagram" (marca.ts), en una llamada aparte que
+ *  mira las publicaciones. No cambia cómo se calcula ninguna nota. */
+export const ANALYSIS_VERSION = "analysis-2.11.0";
 
 /** Queda guardado en `diagnostics.method_version`: dice con qué recolección y
  *  con qué prompt se generó este informe. Sin esto, un informe viejo no se
@@ -128,7 +134,7 @@ export const METHOD_VERSION = `${COLLECT_VERSION}+${ANALYSIS_VERSION}`;
  *  informe viejo miró afuera o no. */
 export function methodVersionLive(conBusqueda: boolean): string {
   // Las lecturas van siempre en modo live: su versión también es parte del método.
-  const base = `${METHOD_VERSION}+${LECTURAS_VERSION}+${MERCADO_VERSION}`;
+  const base = `${METHOD_VERSION}+${LECTURAS_VERSION}+${MERCADO_VERSION}+${INSTAGRAM_VERSION}`;
   return conBusqueda ? `${base}+${WEBSEARCH_VERSION}` : base;
 }
 
@@ -214,6 +220,8 @@ export type RunAnalysisOptions = {
   recorrido?: Recorrido | null;
   /** Igual que `recorrido`: lo mide su propio step (medirMercado). */
   mercado?: DatosMercado | null;
+  /** Igual: lo mide su propio step (medirInstagram). */
+  instagram?: InstagramMedido | null;
 };
 
 /** PageSpeed por separado, antes del análisis. Tarda ~50 s (hasta 180 s con
@@ -298,6 +306,21 @@ export async function medirMercado(
   });
 }
 
+/** El Instagram que cargó la empresa, en su propio step. Nunca tira. null = no
+ *  cargó uno (altas internas y diagnósticos viejos) o el diagnóstico ya terminó. */
+export async function medirInstagram(diagnosticId: string): Promise<InstagramMedido | null> {
+  if (analysisMode() === "mock") return null;
+  const { data } = await createAdminClient()
+    .from("diagnostics")
+    .select("status, companies(perfil)")
+    .eq("id", diagnosticId)
+    .maybeSingle();
+  if (!data || data.status === "preliminary" || data.status === "sent") return null;
+  const empresa = Array.isArray(data.companies) ? data.companies[0] : data.companies;
+  const cargado = leerPerfil(empresa?.perfil)?.red;
+  return cargado ? consultarInstagram(cargado) : null;
+}
+
 /** Lo que queda listo antes de interpretar: la empresa, sus facts y con qué
  *  método se va a correr. Es JSON puro a propósito: la función de Inngest lo
  *  guarda como salida de un step (ver lib/inngest/analisisPorPasos.ts). */
@@ -323,6 +346,7 @@ export async function prepararAnalisis(
     pageSpeed: velocidadPrevia,
     recorrido: recorridoPrevio,
     mercado: mercadoPrevio,
+    instagram,
   } = opciones;
   const supabase = createAdminClient();
   const modo = analysisMode();
@@ -418,7 +442,13 @@ export async function prepararAnalisis(
     const factsLimpios: SiteFacts = {
       ...facts,
       mercado,
-      warnings: [...facts.warnings, ...(mercado ? avisosDeMercado(mercado) : [])],
+      instagram: instagram?.facts ?? null,
+      pageSpeed: { ...facts.pageSpeed, captura: undefined },
+      warnings: [
+        ...facts.warnings,
+        ...(mercado ? avisosDeMercado(mercado) : []),
+        ...(instagram ? avisoDeInstagram(instagram.facts) : []),
+      ],
       fetch: { ...facts.fetch, html: null },
     };
 
@@ -473,7 +503,10 @@ export async function guardarAnalisis(
       factsLimpios.domain,
       prep.company.province,
     );
-    const parsed = completarMercado(puntuado, factsLimpios, lecturas, prep.company.name);
+    const parsed = completarInstagram(
+      completarMercado(puntuado, factsLimpios, lecturas, prep.company.name),
+      factsLimpios.instagram,
+    );
     const respaldadas = fuentesDelCodigo(factsLimpios, lecturas);
 
     // 5. Los scores los calcula el código, no el modelo.
@@ -512,6 +545,7 @@ export async function guardarAnalisis(
       // Lo que leyó el código con `leer_pagina`: la tabla de medición de la
       // competencia sale de acá, no de lo que el modelo diga que vio.
       lecturas,
+      ...(interpretacion.marca ? { marca: interpretacion.marca } : {}),
       ...(interpretacion.anunciantes?.length ? { anunciantes_categoria: interpretacion.anunciantes } : {}),
     };
 
@@ -561,7 +595,8 @@ export async function runAnalysis(
   diagnosticId: string,
   opciones: RunAnalysisOptions = {},
 ): Promise<RunAnalysisResult> {
-  const prep = await prepararAnalisis(diagnosticId, opciones);
+  const instagram = opciones.instagram !== undefined ? opciones.instagram : await medirInstagram(diagnosticId);
+  const prep = await prepararAnalisis(diagnosticId, { ...opciones, instagram });
   if (!prep.ok) return prep;
 
   try {
@@ -573,6 +608,9 @@ export async function runAnalysis(
         ? interpretarMock(prep.company, prep.facts)
         : await pedirAnalisis(createAdminClient(), diagnosticId, prep.company, prep.facts, prep.tope);
 
+    if (interpretacion.ok && prep.modo === "live") {
+      interpretacion.marca = (await medirMarca(prep, instagram, opciones.pageSpeed?.captura ?? null)).bloque;
+    }
     return await guardarAnalisis(prep, interpretacion, opciones);
   } catch (error) {
     const detalle = error instanceof Error ? error.message : "error desconocido";
@@ -585,6 +623,27 @@ export async function runAnalysis(
       persistir: opciones.marcarFalloTransitorio ?? true,
     });
   }
+}
+
+/** La lectura de marca, con su gasto anotado en el libro. Nunca tira. */
+export async function medirMarca(prep: Preparacion, instagram: InstagramMedido | null | undefined, captura: string | null) {
+  if (!hayQueLeerMarca(instagram)) return { bloque: null, modelo: null, usos: [] };
+  const supabase = createAdminClient();
+  const lectura = await leerMarca(supabase, {
+    empresa: prep.company.name,
+    rubro: prep.company.industry,
+    seo: prep.facts.seo,
+    instagram,
+    captura,
+  });
+  if (lectura.modelo && lectura.usos.length > 0) {
+    await registrarLlamada(supabase, {
+      diagnosticId: prep.diagnosticId,
+      empresa: prep.company.name,
+      uso: lectura.usos.reduce((total, u) => acumularUso(total, u), usoInicial(lectura.modelo)),
+    });
+  }
+  return lectura;
 }
 
 /** Guarda el diagnóstico incluyendo el costo, y si la base todavía no tiene
@@ -692,6 +751,8 @@ export type Interpretacion =
       lecturas: LecturaPagina[];
       /** Lo que devolvió ver_anunciantes, para la consola. */
       anunciantes?: QuienAnuncia[];
+      /** Las láminas "Marca" e "Instagram" (marca.ts). */
+      marca?: BloqueMarca | null;
     }
   | {
       ok: false;

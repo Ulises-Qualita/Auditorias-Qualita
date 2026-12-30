@@ -35,6 +35,7 @@ import {
   Sintesis,
   Titulos,
 } from "./Laminas";
+import { Instagram, Marca } from "./LaminasMarca";
 
 /** El informe entero: la portada, las láminas que tienen con qué dibujarse y
  *  el cierre, en el orden de docs/auditoria-ejemplo.html. Recibe todo ya
@@ -115,6 +116,8 @@ export function Informe({
     conPauta(results.meta_ads)
       ? ["meta_ads", (pg) => <MetaAds empresa={empresa} pg={pg} pauta={results.meta_ads!} noVistos={noVistos(empresa, results, "meta_ads")} explicar={!results.captacion && !hechos?.consultas} />]
       : null,
+    results.marca ? ["marca", (pg) => <Marca empresa={empresa} pg={pg} bloque={results.marca!} />] : null,
+    results.marca ? ["instagram", (pg) => <Instagram empresa={empresa} pg={pg} bloque={results.marca!} />] : null,
     results.redes_ficha
       ? [
           "redes",
@@ -330,6 +333,8 @@ function lineaDeFuentes(fecha: string, results: DiagnosticResults): string {
     if (leido(results.google_ads) || leido(results.meta_ads)) fuentes.push("bibliotecas públicas de anuncios");
     if (leido(results.ficha_google)) fuentes.push("fichas de Google");
     if ((results.redes ?? []).length > 0) fuentes.push("redes");
+  } else if (results.marca) {
+    fuentes.push("Instagram");
   }
   return `${fecha ? `Relevado el ${fecha} · ` : ""}Fuentes: ${fuentes.join(", ")} · Sin estimaciones: lo que no se pudo verificar va marcado.`;
 }
@@ -357,6 +362,12 @@ function fuentesDelMetodo(results: DiagnosticResults, hechos: HechosInforme | nu
 
   if (deCompetencia > 0) {
     filas.push(["Competencia", `Home de ${deCompetencia} competidor${deCompetencia > 1 ? "es" : ""} leída con los mismos chequeos del sitio.`]);
+  }
+  if (results.marca) {
+    filas.push([
+      "Instagram",
+      `Perfil público @${results.marca.perfil.usuario} y sus últimas ${results.marca.leidas} publicaciones${results.marca.captura ? ", comparadas con la home en celular" : ""}.`,
+    ]);
   }
   if (hechas > 0) {
     filas.push([

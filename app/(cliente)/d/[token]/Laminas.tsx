@@ -74,7 +74,7 @@ type Tono = "light" | "dark";
 
 type Comun = { empresa: string; pg: number };
 
-function Lamina({
+export function Lamina({
   tono,
   empresa,
   pg,

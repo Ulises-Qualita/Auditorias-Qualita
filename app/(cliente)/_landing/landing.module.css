@@ -1523,6 +1523,12 @@
   64.18%, 100% { opacity: 1; }
 }
 
+/* Los links a secciones se deslizan, salvo con movimiento reducido. Solo en la
+   landing: al cambiar de página, Next lo apaga (data-scroll-behavior). */
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.raiz) { scroll-behavior: smooth; }
+}
+
 /* ── Notebooks ──
    El diseño está dibujado para un monitor alto. Una notebook muestra entre 600
    y 860 px de página: ahí cada sección se achica para entrar en una pantalla. */

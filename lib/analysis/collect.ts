@@ -9,6 +9,7 @@ import { detectContacto, type ContactoFacts } from "./collectors/detectContacto"
 import { checkDmarc, normalizarDominio, type DmarcFacts } from "./collectors/checkDmarc";
 import { crawlSite, type Recorrido } from "./collectors/crawlSite";
 import type { DatosMercado } from "./collectors/mercado";
+import type { InstagramFacts } from "./collectors/instagram";
 import { pageSpeed, sinMedicion, type PageSpeedFacts } from "./collectors/pageSpeed";
 
 /** Recolección determinista de hechos del sitio.
@@ -64,6 +65,8 @@ export type SiteFacts = {
   /** Anuncios y ficha de Google de la empresa, desde analysis-2.5.0. Lo suma
    *  prepararAnalisis, solo en modo live. */
   mercado?: DatosMercado | null;
+  /** Su perfil de Instagram, desde analysis-2.11.0. Igual que `mercado`. */
+  instagram?: InstagramFacts | null;
 
   /** Todo lo que no se pudo verificar, en texto legible. Va derecho al
    *  informe como "a validar": es la garantía anti-invención. */

@@ -16,6 +16,7 @@ import {
   MAX_TOKENS,
   MAX_VUELTAS_LECTURA,
   mensajeCorreccion,
+  medirMarca,
   mensajesDeCierre,
   pautaVista,
   prepararAnalisis,
@@ -28,6 +29,7 @@ import {
 } from "@/lib/analysis/analyze";
 import { configEsfuerzo, herramientasFijas } from "@/lib/analysis/modelos";
 import type { Recorrido } from "@/lib/analysis/collectors/crawlSite";
+import type { InstagramMedido } from "@/lib/analysis/collectors/instagram";
 import type { DatosMercado } from "@/lib/analysis/collectors/mercado";
 import type { PageSpeedFacts } from "@/lib/analysis/collectors/pageSpeed";
 import {
@@ -39,6 +41,7 @@ import {
 } from "@/lib/analysis/costo";
 import type { QuienAnuncia } from "@/lib/analysis/collectors/mercado";
 import { dominiosConMercado, ejecutarLecturas, type LecturaPagina } from "@/lib/analysis/lecturas";
+import { hayQueLeerMarca, type LecturaDeMarca } from "@/lib/analysis/marca";
 import { repeticiones } from "@/lib/analysis/repeticiones";
 import { pedidoDeRevision } from "@/lib/analysis/revision";
 import {
@@ -74,11 +77,12 @@ export async function analizarPorPasos(
   velocidad: PageSpeedFacts | null,
   recorrido?: Recorrido | null,
   mercado?: DatosMercado | null,
+  instagram?: InstagramMedido | null,
 ): Promise<Extract<RunAnalysisResult, { ok: true }>> {
   // Los fallos transitorios no se escriben desde los steps: se relanzan para
   // que Inngest reintente, y si se agotan los reintentos, el `onFailure` de
   // la función marca el diagnóstico. Los permanentes sí se escriben enseguida.
-  const opciones = { marcarFalloTransitorio: false, pageSpeed: velocidad ?? undefined, recorrido, mercado };
+  const opciones = { marcarFalloTransitorio: false, pageSpeed: velocidad ?? undefined, recorrido, mercado, instagram };
 
   const preparado = await step.run("preparar", async () => {
     const salida = await prepararAnalisis(diagnosticId, opciones);
@@ -126,10 +130,14 @@ export async function analizarPorPasos(
   let cerrando = false;
   // El informe que ya validó, mientras se hace la revisión (revision.ts). Desde
   // ahí ningún fallo tira la corrida: se guarda este.
+  let marca: LecturaDeMarca | null = null;
   let validado: Extract<Interpretacion, { ok: true }>["output"] | null = null;
 
   const uso = (): UsoAnalisis =>
-    respuestas.reduce((total, r) => acumularUso(total, r.usage), usoInicial(conversacion.modelo));
+    [...(marca?.usos ?? []), ...respuestas.map((r) => r.usage)].reduce(
+      (total, u) => acumularUso(total, u),
+      usoInicial(conversacion.modelo),
+    );
   const investigacion = (output: Extract<Interpretacion, { ok: true }>["output"] | null) =>
     conversacion.conBusqueda
       ? armarInvestigacion(output, extraerBusquedas(respuestas), conversacion.tope)
@@ -147,6 +155,7 @@ export async function analizarPorPasos(
     investigacion: investigacion(output),
     lecturas,
     anunciantes,
+    marca: marca?.bloque ?? null,
   });
 
   // El tope es por diagnóstico: lo que ya pagaron corridas anteriores (un
@@ -157,6 +166,12 @@ export async function analizarPorPasos(
   );
   if (permisoGasto(uso(), topeUsd, previo) !== "seguir") {
     return cerrar(step, "guardar", prep, () => fallo(ERROR_TOPE_PREVIO(previo, topeUsd, conversacion.modelo)));
+  }
+
+  // Las láminas "Marca" e "Instagram": una llamada corta que mira las
+  // publicaciones. Va después de leer el gasto previo para no contarla dos veces.
+  if (hayQueLeerMarca(instagram)) {
+    marca = (await step.run("marca", () => medirMarca(prep, instagram, velocidad?.captura ?? null))) as LecturaDeMarca;
   }
 
   // El cupo de búsquedas es de la auditoría, no de cada llamada

@@ -49,7 +49,7 @@ const schema = z
       .trim()
       .max(LARGOS.red)
       .transform(normalizarRed)
-      .refine((v) => v === "" || esRedValida(v), "La red social no es válida")
+      .refine((v) => v === "" || esRedValida(v), "El Instagram no es válido")
       .optional(),
     vende: opcional(VENDE),
     zona: opcional(ZONAS),

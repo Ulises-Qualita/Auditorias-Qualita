@@ -289,8 +289,8 @@ export default function FormDiagnostico({
 
               <Campo
                 id="red"
-                label="Instagram u otra red principal"
-                hint="opcional"
+                label="Instagram"
+                hint="también lo analizamos"
                 placeholder="@tuempresa"
                 maxLength={LARGOS.red}
                 valor={campos.red}

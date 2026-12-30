@@ -4,6 +4,7 @@ import type { SiteFacts } from "@/lib/analysis/collect";
 import { completarActivos, completarCaptacion } from "@/lib/analysis/completar";
 import { buildMockOutput } from "@/lib/analysis/mock";
 import type { CompanyForAnalysis } from "@/lib/analysis/prompt";
+import type { BloqueMarca } from "@/lib/analysis/marcaSchema";
 import { computeScores } from "@/lib/analysis/score";
 
 /** Una auditoría FICTICIA, para el mail de prueba de la consola y su link
@@ -129,6 +130,47 @@ const FACTS_EJEMPLO: SiteFacts = {
 };
 
 /** El informe ficticio con la misma forma que lee /d/[token]. */
+/** Un rectángulo de color en el lugar de cada foto: la empresa no existe. */
+const mancha = (a: string, b: string, alto = 275) =>
+  `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 ${alto}"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs><rect width="220" height="${alto}" fill="url(#g)"/></svg>`)}`;
+
+const MARCA_EJEMPLO: BloqueMarca = {
+  marca: {
+    titulo: "El sitio habla de fábrica; el Instagram, de saludos y feriados",
+    aspectos: [
+      { aspecto: "mensaje", estado: "no_coincide", lectura: "El sitio promete estructuras metálicas para industria. La bio dice \"Calidad y compromiso\" y no nombra qué fabrica ni para quién." },
+      { aspecto: "imagen", estado: "a_medias", lectura: "El logo es el mismo en los dos lados, pero las placas usan otros colores y otra tipografía en cada publicación." },
+      { aspecto: "voz", estado: "coincide", lectura: "En los dos habla de usted y en tono técnico. Es coherente con quien compra: el jefe de planta." },
+    ],
+    conclusion: "Quien llega al sitio desde Instagram siente que cambió de empresa. Primero hay que unificar la bio con lo que promete la home.",
+  },
+  instagram: {
+    titulo: "Las obras terminadas son lo mejor de la cuenta y lo que menos aparece",
+    temas: [
+      { nombre: "Saludos y efemérides", cantidad: 6 },
+      { nombre: "Producto en taller", cantidad: 4 },
+      { nombre: "Obras terminadas", cantidad: 2 },
+    ],
+    funciona: ["Las dos obras muestran el antes y el después, con el nombre del cliente: es la mejor prueba de lo que hace."],
+    cambiar: [
+      "Reemplazar los saludos por obras: qué pidió el cliente, qué se fabricó y en qué plazo.",
+      "Decir en la bio qué fabrica, para qué industria y desde dónde entrega.",
+      "Cerrar cada publicación con un pedido concreto: \"Mandanos el plano por WhatsApp\".",
+    ],
+    conclusion: "La cuenta está activa, pero no muestra el trabajo. Con las obras adelante pasa a respaldar cada presupuesto que manda ventas.",
+  },
+  perfil: {
+    usuario: "metalurgica.ejemplo",
+    nombre: "Metalúrgica Ejemplo",
+    bio: "Calidad y compromiso desde 1985\nBahía Blanca",
+    avatar: mancha("#252851", "#4a54c4", 220),
+  },
+  captura: mancha("#eaeaf2", "#a0a2b6", 440),
+  miniaturas: Array.from({ length: 12 }, (_, i) => mancha(["#252851", "#6b6d86", "#8d8fa6"][i % 3], ["#a0a2b6", "#4a54c4", "#d8b8e4"][i % 3])),
+  leidas: 12,
+  ritmo: { ultimos30: 5, esMinimo: false, diasDesdeUltima: 9 },
+};
+
 export function informeDeEjemplo() {
   const output = buildMockOutput(EMPRESA_EJEMPLO, FACTS_EJEMPLO);
   const scores = computeScores(output);
@@ -140,6 +182,7 @@ export function informeDeEjemplo() {
     facts: FACTS_EJEMPLO,
     a_validar: FACTS_EJEMPLO.warnings,
     lecturas: [],
+    marca: MARCA_EJEMPLO,
   };
 
   return {

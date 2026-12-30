@@ -29,6 +29,7 @@ const valido = {
   codigo: "0b0e8a52-6f0c-4c47-9d5e-3f1f0a4b7c11",
   name: "Acme",
   website: "https://acme.com.ar",
+  red: "@acme",
   vende: "Servicio",
   zona: "CABA",
   facturacion: "$20M a $50M",
@@ -89,6 +90,7 @@ describe("POST /api/diagnostics — validación", () => {
     ["name", "Falta el nombre de la empresa"],
     ["website", "Falta el sitio web"],
     ["vende", "Falta qué venden"],
+    ["red", "Falta el Instagram de la empresa"],
     ["zona", "Falta en qué zona venden"],
     ["facturacion", "Falta la facturación aproximada"],
     ["equipo", "Falta el equipo comercial"],
@@ -114,6 +116,12 @@ describe("POST /api/diagnostics — validación", () => {
   it("rechaza un email inválido", async () => {
     const res = await POST(pedido({ ...valido, contact_email: "no-es-email" }));
     expect((await res.json()).error).toBe("El email no es válido");
+  });
+
+  it("rechaza otra red en el campo Instagram", async () => {
+    const res = await POST(pedido({ ...valido, red: "https://facebook.com/acme" }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("El Instagram no es válido");
   });
 
   it("rechaza un sitio que no es URL", async () => {

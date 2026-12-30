@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { bloqueMarca } from "@/lib/analysis/marcaSchema";
 import { analysisLectura, estadoCanal } from "@/lib/analysis/schema";
 
 /** El contrato de lectura de `diagnostics.results`.
@@ -53,6 +54,9 @@ export const diagnosticResults = analysisLectura.extend({
         .default([]),
     })
     .optional(),
+  /** Láminas "Marca" e "Instagram", desde analysis-2.11.0. Son un agregado: si
+   *  no se entienden, el resto del informe se ve igual. */
+  marca: bloqueMarca.nullish().catch(null),
   // Informes viejos (v1, dos pilares) traen esto. Se acepta para que sigan
   // parseando, pero no se muestra ni se vuelve a escribir.
   pilar_marca: z.object({ estado: z.literal("a_validar") }).optional(),

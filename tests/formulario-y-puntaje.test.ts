@@ -37,6 +37,7 @@ const lleno: CamposFormulario = {
   ...vacio,
   name: "Acme",
   website: "acme.com",
+  red: "@acme",
   vende: "Servicio",
   zona: "CABA",
   facturacion: "Prefiero no decirlo",
@@ -50,7 +51,7 @@ const lleno: CamposFormulario = {
 
 describe("formulario del cliente", () => {
   it("vacío: un error por campo obligatorio", () => {
-    expect(Object.keys(validarFormulario(vacio))).toHaveLength(11);
+    expect(Object.keys(validarFormulario(vacio))).toHaveLength(12);
   });
 
   it("lleno: sin errores", () => {
@@ -102,8 +103,8 @@ describe("formulario del cliente", () => {
   );
 
   it("la red y el WhatsApp aceptan lo que la gente escribe", () => {
-    for (const red of ["", "@acme", "acme.sa", "instagram.com/acme", "https://x.com/acme"]) expect(esRedValida(red)).toBe(true);
-    for (const red of ["hola que tal", "@", "javascript:alert(1)"]) expect(esRedValida(red)).toBe(false);
+    for (const red of ["", "@acme", "acme.sa", "instagram.com/acme"]) expect(esRedValida(red)).toBe(true);
+    for (const red of ["hola que tal", "@", "javascript:alert(1)", "https://x.com/acme"]) expect(esRedValida(red)).toBe(false);
     for (const wa of ["", "+54 9 291 412-3456", "(011) 4123-4567"]) expect(esWhatsappValido(wa)).toBe(true);
     for (const wa of ["123", "llamame", "1".repeat(16)]) expect(esWhatsappValido(wa)).toBe(false);
   });

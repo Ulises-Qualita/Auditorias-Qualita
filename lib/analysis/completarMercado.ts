@@ -78,6 +78,7 @@ export function fuentesDelCodigo(facts: SiteFacts, lecturas: LecturaPagina[]): S
   return new Set(
     [
       ...mercados.flatMap((m) => [m.googleAds.fuente, m.metaAds.fuente, m.ficha.fuente, m.marca?.fuente]),
+      facts.instagram?.fuente,
       ...lecturas.filter((l) => l.ok).flatMap((l) => [l.url, l.finalUrl]),
       ...(facts.recorrido?.dominios ?? []).flatMap((d) => d.paginas.map((p) => p.url)),
     ]

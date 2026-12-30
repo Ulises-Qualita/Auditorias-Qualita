@@ -29,7 +29,7 @@ export default function Privacidad() {
           los cargás en Mercado Pago y nosotros no los recibimos.
         </li>
         <li>
-          <b>De tu empresa:</b> nombre, sitio web, red social, qué vende, en qué zona, competidores y los rangos que
+          <b>De tu empresa:</b> nombre, sitio web, Instagram, qué vende, en qué zona, competidores y los rangos que
           elijas de facturación, inversión y equipo, entre otros datos del negocio.
         </li>
         <li>
@@ -74,10 +74,11 @@ export default function Privacidad() {
         </li>
         <li>
           <b>Anthropic:</b> la inteligencia artificial que redacta el informe. Recibe los datos de la empresa, incluidos
-          los rangos de facturación e inversión, y lo que encontramos en fuentes públicas.
+          los rangos de facturación e inversión, y lo que encontramos en fuentes públicas, como las
+          publicaciones de su Instagram.
         </li>
         <li>
-          <b>Google, SerpApi y Apify:</b> las consultas sobre velocidad, buscador, anuncios y ficha. Reciben el nombre o
+          <b>Google, SerpApi y Apify:</b> las consultas sobre velocidad, buscador, anuncios, ficha e Instagram. Reciben el nombre o
           el sitio de la empresa y las búsquedas de su rubro.
         </li>
       </ul>

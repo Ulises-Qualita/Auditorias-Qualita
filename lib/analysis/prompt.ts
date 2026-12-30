@@ -125,7 +125,7 @@ El informe es un deck de láminas 16:9 de tamaño FIJO: lo que no entra se corta
 10. Google orgánico → seo. El sistema dibuja en cuántas búsquedas aparece y quiénes se repiten en "ocupan": escribí a cada uno siempre con el mismo nombre.
 11. Google Ads → google_ads. El sistema dibuja además quién anuncia cuando buscan la marca (facts.mercado.marca).
 12. Meta Ads → meta_ads.
-13. Redes y ficha de Google → redes_ficha. Las barras las arma el sistema con redes, ficha_google y las cifras de mapa_sector.
+13. Redes y ficha de Google → redes_ficha. Las barras las arma el sistema con redes, ficha_google y las cifras de mapa_sector. Si facts.instagram está "visto", antes van dos láminas que escribe otro analista mirando las publicaciones: "Marca" (sitio contra Instagram) e "Instagram" (de qué habla la cuenta y qué cambiar). No expliques eso acá ni en otra lámina.
 14. Medición → medicion_deck. La tabla ✓/✕ la arma el SISTEMA con los facts del cliente y lo que leyó leer_pagina de la home de cada competidor: vos no la escribís ni la repetís. Si la empresa tiene varios sitios, el sistema dibuja además qué cuentas comparten.
 15. Mapa del sector → sector (la fila de la empresa, urgencia y oportunidad) y mapa_sector[].celdas (una fila por competidor).
 16. Score por canal → score_canales. Los puntos de Sitio web y Medición los pone el sistema con tu rúbrica de los canales del sitio; vos escribís su detalle y puntuás los otros cuatro.
@@ -385,7 +385,7 @@ PRESUPUESTO: ${tope} búsquedas para TODA la auditoría. La herramienta corta so
   1. Posiciones en Google (5 a 8 búsquedas: al menos 5 de categoría y hasta 3 de marca propia).
   2. Competencia (3 a 6).
   3. Ficha de Google del negocio: solo si facts.mercado.ficha no está "visto" (0 a 1).
-  4. Redes de la empresa y el Instagram de cada competidor (3 a 5).
+  4. El Instagram de cada competidor (hasta 3) y otras redes de la empresa. Su Instagram, solo si facts.instagram no está "visto": ahí ya están sus seguidores y sus publicaciones.
   5. Pauta: ninguna, ya está en los facts y en las lecturas.
   6. Páginas internas del sitio del cliente y cómo las indexó Google (4 a 8).
   7. Arquitectura: lo que falte para cerrar cómo está ordenado el sitio (1 a 3).
@@ -625,7 +625,7 @@ const REGLAS_PERFIL = [
   "- facturacion (por mes, en pesos) sirve para elegir competidores de escala parecida y para que las recomendaciones sean del tamaño de la empresa. No tenemos estadísticas por tamaño: nunca digas que está por encima o por debajo del promedio de empresas como ella.",
   "- inversion (por mes, pauta más agencia) ordena las prioridades: con poca inversión, primero lo que no cuesta pauta.",
   "- equipo y cierre (cuánto tarda una venta) dicen quién atiende la consulta y cuánto seguimiento necesita: tenelos en cuenta en captación, medición y en el método.",
-  "- red es su perfil principal: buscá ese, no uno parecido.",
+  "- red es su Instagram: es ese, no uno parecido.",
   "- NUNCA escribas en el informe la facturación ni la inversión, ni los rangos ni una pista de cuánto son: el informe se comparte con un link. Tampoco \"según lo que declararon\".",
 ].join("\n");
 

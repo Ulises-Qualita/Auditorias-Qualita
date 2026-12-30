@@ -58,12 +58,9 @@ const schema = z
       const error = /^https?:\/\//i.test(v) ? errorDeSitio(v) : "El sitio no es una URL válida";
       if (error) ctx.addIssue({ code: "custom", message: error });
     }),
-    red: z
-      .string()
-      .max(LARGOS.red)
-      .refine(esRedValida, "La red social no es válida")
-      .transform(normalizarRed)
-      .optional(),
+    red: texto("Falta el Instagram de la empresa", LARGOS.red)
+      .refine(esRedValida, "El Instagram no es válido")
+      .transform(normalizarRed),
     vende: z.enum(VENDE, { error: "Falta qué venden" }),
     zona: z.enum(ZONAS, { error: "Falta en qué zona venden" }),
     provincia: z.enum(PROVINCIAS, { error: "Falta la provincia" }).optional(),

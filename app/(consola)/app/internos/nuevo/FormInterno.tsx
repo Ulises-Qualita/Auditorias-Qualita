@@ -140,7 +140,7 @@ export function FormInterno() {
         </p>
 
         <Etiqueta htmlFor="red" opcional>
-          Instagram u otra red principal
+          Instagram
         </Etiqueta>
         <input
           id="red"
@@ -150,7 +150,7 @@ export function FormInterno() {
           onBlur={() => {
             const normalizado = normalizarRed(campos.red);
             if (normalizado !== campos.red) actualizar("red", normalizado);
-            setErrorRed(esRedValida(normalizado) ? null : "La red social no es válida");
+            setErrorRed(esRedValida(normalizado) ? null : "Poné el usuario (@empresa) o el link al perfil");
           }}
           placeholder="@empresa"
           autoComplete="off"

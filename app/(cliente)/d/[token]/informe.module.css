@@ -1827,6 +1827,256 @@ ul.b li::before {
   box-shadow: inset 2px 0 0 var(--magenta);
 }
 
+/* ===== Marca e Instagram (analysis-2.11.0) ===== */
+.marcaFila {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr);
+  gap: 5em;
+  align-items: center;
+}
+.marcaPar {
+  display: flex;
+  gap: 2.4em;
+  align-items: stretch;
+}
+.marcaLado {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.marcaLado:last-child {
+  flex: 1;
+}
+.marcaLado figcaption {
+  font-size: 1.32em;
+  color: var(--muted);
+  margin-bottom: 0.7em;
+}
+.telefono {
+  width: 17em;
+  height: 33em;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 1.6em;
+  border: 0.45em solid var(--navy);
+}
+.perfilIg {
+  flex: 1;
+  border: 1px solid var(--linea);
+  border-radius: 1.1em;
+  padding: 1.6em;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2em;
+}
+.perfilCab {
+  display: flex;
+  align-items: center;
+  gap: 1.1em;
+}
+.perfilCab img {
+  width: 5em;
+  height: 5em;
+  border-radius: 50%;
+}
+.perfilCab > div {
+  min-width: 0;
+}
+.perfilCab b,
+.perfilCab span {
+  display: block;
+  font-size: 1.4em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.perfilCab span {
+  font-size: 1.25em;
+  color: var(--muted);
+}
+.perfilIg p {
+  margin: 0;
+  font-size: 1.32em;
+  line-height: 1.4;
+  white-space: pre-line;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  overflow: hidden;
+}
+.perfilPosts {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.4em;
+}
+.perfilPosts img,
+.igGrilla img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: 0.4em;
+}
+.aspectos {
+  margin: 0;
+}
+.aspectos > div {
+  padding: 1.6em 0;
+  border-top: 1px solid var(--linea);
+}
+.aspectos > div:first-child {
+  border-top: 0;
+}
+.aspectos dt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  font-size: 1.6em;
+  font-weight: 700;
+}
+.aspectos dt span {
+  font-size: 0.8em;
+  white-space: nowrap;
+}
+.aspectos dt span::before {
+  content: "";
+  display: inline-block;
+  width: 0.55em;
+  height: 0.55em;
+  margin-right: 0.5em;
+  border-radius: 50%;
+  background: currentColor;
+}
+.estOk {
+  color: #1f9d63;
+}
+.estMedio {
+  color: #b57400;
+}
+.estMal {
+  color: #e0492f;
+}
+.estPend {
+  color: var(--muted);
+}
+.aspectos dd {
+  margin: 0.4em 0 0;
+  font-size: 1.5em;
+  line-height: 1.42;
+}
+.igFila {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 5em;
+  align-items: start;
+}
+.igGrilla {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.5em;
+}
+.igTemas {
+  margin-top: 1.8em;
+}
+.igTemas h3,
+.igLista h3 {
+  margin: 0 0 0.6em;
+  font-size: 1.5em;
+  font-weight: 700;
+  color: #fff;
+}
+.igTemas > div {
+  display: grid;
+  grid-template-columns: 17em 1fr 2em;
+  align-items: center;
+  gap: 1.2em;
+  padding: 0.35em 0;
+}
+.igTemas span,
+.igTemas b {
+  font-size: 1.35em;
+  color: #e4e2ef;
+}
+.igTemas b {
+  text-align: right;
+}
+.igTemas i {
+  display: block;
+  height: 0.35em;
+  border-radius: 1em;
+  background: rgba(255, 255, 255, 0.14);
+}
+.igTemas i i {
+  background: var(--coral);
+}
+.igNumeros {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2em;
+  margin-bottom: 1.4em;
+}
+.igNumeros b {
+  display: block;
+  font-size: 3.8em;
+  font-weight: 300;
+  line-height: 1;
+  color: #fff;
+}
+.igNumeros span {
+  display: block;
+  margin-top: 0.5em;
+  font-size: 1.35em;
+  line-height: 1.3;
+  color: #c9cad9;
+}
+.igLista {
+  padding-top: 1.1em;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+.igLista + .igLista {
+  margin-top: 1.1em;
+}
+.igLista ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.igLista li {
+  display: flex;
+  gap: 0.8em;
+  margin-top: 0.4em;
+  font-size: 1.45em;
+  line-height: 1.34;
+  color: #e4e2ef;
+}
+.igLista li span {
+  flex: none;
+  color: var(--coral);
+}
+@container (max-width: 760px) {
+  .marcaFila,
+  .igFila {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2.4em;
+  }
+  .marcaPar {
+    gap: 1.4em;
+  }
+  .telefono {
+    width: 13em;
+    height: 26em;
+    border-radius: 1.2em;
+  }
+  .igGrilla {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .igTemas > div {
+    grid-template-columns: 13em 1fr 2em;
+  }
+}
+
 /* ===== celular y tablet angosta: la lámina crece con su contenido ===== */
 @container (max-width: 760px) {
   .synth dt {

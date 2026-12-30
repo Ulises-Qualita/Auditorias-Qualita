@@ -17,13 +17,13 @@ import {
  *  manda. Los criterios finos (sitio, red, WhatsApp) son funciones de acá que
  *  el endpoint reusa, para que no se separen.
  *
- *  Opcionales: la red, los competidores y el WhatsApp. El resto es obligatorio;
+ *  Opcionales: los competidores y el WhatsApp. El resto es obligatorio;
  *  en la facturación se puede elegir no decirla. */
 
 export type CamposFormulario = {
   name: string;
   website: string;
-  /** Instagram u otra red: usuario o link. Opcional. */
+  /** Instagram: usuario o link al perfil. Se guarda como "@usuario". */
   red: string;
   vende: string;
   zona: string;
@@ -125,7 +125,7 @@ export function errorDeSitio(valor: string): string | null {
   if (!valor.trim()) return "Falta el sitio web";
   if (!esUrlValida(valor)) return "El sitio no es una URL válida";
   const url = new URL(normalizarWebsite(valor));
-  if (REDES.test(url.hostname)) return "Acá va tu sitio web. La red social va en el campo de abajo";
+  if (REDES.test(url.hostname)) return "Acá va tu sitio web. Tu Instagram va en el campo de abajo";
   // Una IP o una URL con usuario y clave no es el sitio de una empresa.
   if (/^[\d.]+$/.test(url.hostname) || url.hostname.startsWith("[") || url.username || url.password) {
     return "El sitio no es una URL válida";
@@ -133,19 +133,29 @@ export function errorDeSitio(valor: string): string | null {
   return null;
 }
 
-/** "@acme", "acme" o el link al perfil, siempre con la misma forma. */
-export function normalizarRed(valor: string): string {
+/** Direcciones de Instagram que no son un perfil. */
+const NO_ES_PERFIL = ["p", "reel", "reels", "tv", "explore", "stories", "accounts", "direct"];
+
+/** El usuario de Instagram de "@acme", "acme" o el link al perfil. null = no es
+ *  un perfil de Instagram (otra red, una publicación, un error de tipeo). */
+export function usuarioInstagram(valor: string): string | null {
   const limpio = valor.trim();
-  if (!limpio) return "";
-  if (/^https?:\/\//i.test(limpio)) return limpio;
-  if (limpio.includes("/")) return `https://${limpio}`;
-  return limpio.startsWith("@") ? limpio : `@${limpio}`;
+  const link = limpio.match(/^(?:https?:\/\/)?(?:www\.|m\.)?instagram\.com\/@?([^/?#\s]+)/i);
+  const usuario = (link ? link[1] : limpio.replace(/^@/, "")).toLowerCase();
+  if (link ? NO_ES_PERFIL.includes(usuario) : REDES.test(usuario)) return null;
+  return /^[a-z0-9_](?:[a-z0-9_.]{0,28}[a-z0-9_])?$/.test(usuario) && !usuario.includes("..") ? usuario : null;
 }
 
+/** Siempre "@usuario". Lo que no es un perfil queda como lo escribieron, para
+ *  que se vea junto al error. */
+export function normalizarRed(valor: string): string {
+  const usuario = usuarioInstagram(valor);
+  return usuario ? `@${usuario}` : valor.trim();
+}
+
+/** El vacío cuenta como válido: que falte lo dice quien lo exige. */
 export function esRedValida(valor: string): boolean {
-  const red = normalizarRed(valor);
-  if (!red) return true;
-  return red.startsWith("@") ? /^@[\w.-]{2,60}$/.test(red) : !/\s/.test(red) && esUrlValida(red);
+  return !valor.trim() || usuarioInstagram(valor) !== null;
 }
 
 /** Entre 8 y 15 números, con los separadores que usa la gente. */
@@ -195,7 +205,8 @@ export function validarFormulario(campos: CamposFormulario): ErroresFormulario {
   if (!campos.name.trim()) errores.name = "Falta el nombre de la empresa";
   const sitio = errorDeSitio(campos.website);
   if (sitio) errores.website = sitio;
-  if (!esRedValida(campos.red)) errores.red = "Poné tu usuario (@tuempresa) o el link al perfil";
+  if (!campos.red.trim()) errores.red = "Falta el Instagram de la empresa";
+  else if (!esRedValida(campos.red)) errores.red = "Poné tu usuario de Instagram (@tuempresa) o el link al perfil";
   elegir("vende", VENDE, "Elegí qué venden");
   elegir("zona", ZONAS, "Elegí en qué zona venden");
   if (campos.zona === OTRA_PROVINCIA) elegir("provincia", PROVINCIAS, "Elegí la provincia");
@@ -231,6 +242,7 @@ export function armarPayload(
     codigo,
     name: campos.name.trim(),
     website: normalizarWebsite(campos.website),
+    red,
     vende: campos.vende,
     zona: campos.zona,
     facturacion: campos.facturacion,
@@ -241,7 +253,6 @@ export function armarPayload(
     contact_name: campos.contact_name.trim(),
     contact_email: campos.contact_email.trim().toLowerCase(),
     ...(campos.zona === OTRA_PROVINCIA ? { provincia: campos.provincia } : {}),
-    ...(red ? { red } : {}),
     ...(whatsapp ? { whatsapp } : {}),
     ...(lista.length > 0 ? { competidores: lista } : {}),
     ...(captcha ? { captcha } : {}),

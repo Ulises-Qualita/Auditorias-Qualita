@@ -35,6 +35,9 @@ export type PageSpeedFacts = {
   /** Lo que Lighthouse marca para mejorar, ordenado por impacto dentro de
    *  cada categoría. Vacío si todo pasa. */
   mejoras: MejoraPageSpeed[];
+  /** La home tal como se ve en celular (data URL). Solo viaja hasta la lectura
+   *  de marca: no va al prompt ni a la base (ver prepararAnalisis). */
+  captura?: string | null;
   /** Motivo por el que no hay datos. null si los hay. */
   motivo: string | null;
 };
@@ -192,6 +195,7 @@ async function medir(
         medidoEn: lighthouse.fetchTime ?? new Date().toISOString(),
         crux: leerCrux(datos.loadingExperience),
         mejoras: leerMejoras(lighthouse),
+        captura: leerCaptura(audits["final-screenshot"]),
         motivo: null,
       },
       reintentable: false,
@@ -218,7 +222,7 @@ type PsiAudit = {
   displayValue?: string;
   numericValue?: number;
   metricSavings?: Record<string, number | undefined>;
-  details?: { overallSavingsMs?: number; overallSavingsBytes?: number };
+  details?: { overallSavingsMs?: number; overallSavingsBytes?: number; data?: string };
 };
 type PsiAuditRef = { id: string; weight?: number; group?: string };
 type PsiCategoria = { score?: number | null; auditRefs?: PsiAuditRef[] };
@@ -347,6 +351,11 @@ function leerCrux(experiencia: PsiRespuesta["loadingExperience"]): CruxFacts | n
     cls: clsX100 === null ? null : clsX100 / 100,
     clsCategoria: categoria(cls?.category),
   };
+}
+
+function leerCaptura(audit: PsiAudit | undefined): string | null {
+  const data = audit?.details?.data;
+  return data && /^data:image\/(jpeg|png|webp);base64,/.test(data) && data.length < 500_000 ? data : null;
 }
 
 function percentil(metrica: PsiMetricaCrux | undefined): number | null {

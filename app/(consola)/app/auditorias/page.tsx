@@ -98,7 +98,7 @@ function Fila({ fila }: { fila: AuditoriaPaga }) {
     ["Equipo", perfil?.equipo],
     ["Cierre", perfil?.cierre],
     ["Invierte", perfil?.inversion],
-    ["Red", perfil?.red],
+    ["Instagram", perfil?.red],
   ].filter((par): par is [string, string] => !!par[1]);
   const estado = ESTADO_PAGO[fila.estadoPago] ?? { texto: fila.estadoPago, clase: "bg-bg text-tinta" };
   const email = empresa?.contact_email ?? fila.email;

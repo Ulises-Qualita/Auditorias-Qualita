@@ -18,7 +18,7 @@ export const MERCADO_VERSION = "mercado-1.1.0";
  *  - no_consultado: no se pudo mirar (sin clave, sin cupo, falló). */
 type Estado = "visto" | "sin_resultados" | "no_consultado";
 type Motivo = "sin_clave" | "sin_cupo" | "clave_rechazada" | "fallo" | null;
-type Base = { estado: Estado; motivo: Motivo; fuente: string | null };
+export type Base = { estado: Estado; motivo: Motivo; fuente: string | null };
 
 export type AnunciosGoogle = Base & {
   /** Anuncios vistos en los últimos 30 días, en Argentina. */
@@ -428,7 +428,7 @@ class ErrorProveedor extends Error {
 }
 
 /** Nunca se loguea el error crudo: la clave de SerpApi va en la URL. */
-function fallo(error: unknown): Base {
+export function fallo(error: unknown): Base {
   const motivo = error instanceof ErrorProveedor ? error.motivo : "fallo";
   return { estado: "no_consultado", motivo, fuente: null };
 }
@@ -449,11 +449,11 @@ async function serpapi<T>(parametros: Record<string, string>): Promise<T> {
   return datos;
 }
 
-async function apify(entrada: object): Promise<AnuncioMeta[]> {
+export async function apify<T = AnuncioMeta>(entrada: object, actor = ACTOR): Promise<T[]> {
   const token = process.env.APIFY_TOKEN;
   if (!token) throw new ErrorProveedor("sin_clave");
   const respuesta = await fetch(
-    `https://api.apify.com/v2/acts/${ACTOR}/run-sync-get-dataset-items?timeout=75&maxTotalChargeUsd=${TOPE_USD}`,
+    `https://api.apify.com/v2/acts/${actor}/run-sync-get-dataset-items?timeout=75&maxTotalChargeUsd=${TOPE_USD}`,
     {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "content-type": "application/json" },
@@ -467,7 +467,7 @@ async function apify(entrada: object): Promise<AnuncioMeta[]> {
   if (!respuesta.ok) throw new ErrorProveedor("fallo");
   const datos = (await respuesta.json()) as unknown;
   if (!Array.isArray(datos)) throw new ErrorProveedor("fallo");
-  return datos as AnuncioMeta[];
+  return datos as T[];
 }
 
 /** Lo que no se pudo consultar, en palabras del informe. */

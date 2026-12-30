@@ -1,6 +1,7 @@
 import { NonRetriableError } from "inngest";
-import { medirMercado, medirRecorrido, medirVelocidad } from "@/lib/analysis/analyze";
+import { medirInstagram, medirMercado, medirRecorrido, medirVelocidad } from "@/lib/analysis/analyze";
 import type { Recorrido } from "@/lib/analysis/collectors/crawlSite";
+import type { InstagramMedido } from "@/lib/analysis/collectors/instagram";
 import type { DatosMercado } from "@/lib/analysis/collectors/mercado";
 import type { PageSpeedFacts } from "@/lib/analysis/collectors/pageSpeed";
 import { enviarInformeListo, ErrorMailTransitorio } from "@/lib/email/informeListo";
@@ -145,11 +146,13 @@ export const runAnalysisFn = inngest.createFunction(
 
     // Los anuncios y la ficha de la empresa (SerpApi y Apify). Tampoco tira: sin
     // cupo, esos datos quedan "a validar" y la auditoría sigue.
-    const mercado = (await step.run("mercado", () =>
-      medirMercado(diagnosticId, recorrido),
-    )) as DatosMercado | null;
+    // A la par, su Instagram: tampoco tira.
+    const [mercado, instagram] = (await Promise.all([
+      step.run("mercado", () => medirMercado(diagnosticId, recorrido)),
+      step.run("instagram", () => medirInstagram(diagnosticId)),
+    ])) as [DatosMercado | null, InstagramMedido | null];
 
-    const resultado = await analizarPorPasos(step, diagnosticId, velocidad, recorrido, mercado);
+    const resultado = await analizarPorPasos(step, diagnosticId, velocidad, recorrido, mercado, instagram);
 
     // El mail con el link, en su propio step: si Resend falla se reintenta
     // solo esto (el análisis ya quedó memorizado). Un fallo permanente —dominio
