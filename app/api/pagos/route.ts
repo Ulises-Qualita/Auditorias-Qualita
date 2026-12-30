@@ -17,7 +17,7 @@ const schema = z.object({
 const rechazo = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 /** Arranca una compra: anota el pago en 'pendiente' y devuelve la dirección de
- *  Mercado Pago. El precio lo pone el servidor, nunca el pedido. */
+ *  Mercado Pago (va en otra pestaña) y el código para la pantalla de espera. El precio lo pone el servidor, nunca el pedido. */
 export async function POST(req: Request) {
   if (esDeOtroSitio(req)) return rechazo("Pedido no permitido", 403);
   const leido = await leerJsonConTope(req);
@@ -51,7 +51,7 @@ export async function POST(req: Request) {
   }
 
   try {
-    return NextResponse.json({ url: await crearCobro(pago) }, { status: 201 });
+    return NextResponse.json({ url: await crearCobro(pago), codigo: pago.codigo }, { status: 201 });
   } catch (e) {
     console.error(`[pagos] cobro ${pago.id}: ${e instanceof Error ? e.message : "error"}`);
     return rechazo("No pudimos conectarnos con Mercado Pago. Probá en un momento.", 502);

@@ -1,10 +1,13 @@
 import "server-only";
 
-import { nivelDeScore } from "@/lib/diagnostico/results";
+import { nivelDeScore, type Nivel } from "@/lib/diagnostico/results";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { comoSeEscribe } from "@/lib/diagnostico/nombre";
+import { mailInformeListo, type DatosInforme } from "./contenidos";
+import { firmaGuardada, textosDe } from "./guardados";
+import type { Mail, Puntaje } from "./plantilla";
 
-/** El mail "tu diagnóstico está listo", con el link a /d/[token].
+/** El envío del mail del informe (el texto está en contenidos.ts), con el link a /d/[token].
  *
  *  Lo dispara la función de Inngest en su propio step, después de "analyze":
  *  si el envío falla se reintenta solo el mail, sin volver a correr (ni pagar)
@@ -76,7 +79,10 @@ export async function enviarInformeListo(diagnosticId: string): Promise<Resultad
   if ("motivo" in datos) return { enviado: false, motivo: datos.motivo };
 
   const { appUrl } = configuracion();
-  const contenido = armarMail({ ...datos, link: `${appUrl}/d/${datos.token}` });
+  const contenido = mailInformeListo(
+    { ...datos, link: `${appUrl}/d/${datos.token}` },
+    { textos: await textosDe("informe"), firma: await firmaGuardada(), base: appUrl },
+  );
   // Un mail por diagnóstico: si Inngest reintenta el step, Resend reconoce la
   // clave y no lo manda de nuevo.
   const resultado = await mandar(datos.email, contenido, `informe-listo-${diagnosticId}`);
@@ -84,44 +90,11 @@ export async function enviarInformeListo(diagnosticId: string): Promise<Resultad
   return resultado;
 }
 
-/** El mismo mail que recibe un cliente, con una auditoría ficticia
- *  (/d/ejemplo). Lo usa la solapa "Prueba de mails" de la consola. A
- *  diferencia del real, los fallos de red no se reintentan: vuelven como
- *  `enviado: false` para mostrarlos en pantalla. */
-export async function enviarMailDePrueba(
-  para: string,
-  ejemplo: { empresa: string; score: number | null },
-): Promise<ResultadoMail> {
-  const faltan = configuracionFaltante();
-  if (faltan.length > 0) return { enviado: false, motivo: `Falta configurar ${faltan.join(", ")}` };
-
-  const { appUrl } = configuracion();
-  const contenido = armarMail({
-    email: para,
-    contacto: null,
-    empresa: ejemplo.empresa,
-    token: "ejemplo",
-    score: ejemplo.score,
-    link: `${appUrl}/d/ejemplo`,
-  });
-  // Clave única por envío: con una fija, Resend descartaría las pruebas
-  // repetidas durante 24 h y no se sabría si el envío anda.
-  try {
-    return await mandar(
-      para,
-      { ...contenido, asunto: `[Prueba] ${contenido.asunto}` },
-      `prueba-${crypto.randomUUID()}`,
-    );
-  } catch (error) {
-    return { enviado: false, motivo: error instanceof Error ? error.message : "Error de red" };
-  }
-}
-
 /** La llamada a Resend. Tira ErrorMailTransitorio ante red caída, 429 o 5xx;
  *  cualquier otro rechazo vuelve como `enviado: false` con el motivo. */
 export async function mandar(
   para: string,
-  contenido: { asunto: string; html: string; texto: string },
+  contenido: Mail,
   idempotencia: string,
 ): Promise<ResultadoMail> {
   const { apiKey, remitente } = configuracion();
@@ -155,8 +128,12 @@ export async function mandar(
   }
 
   const cuerpo = (await respuesta.json().catch(() => null)) as
-    | { id?: string; message?: string }
+    | { id?: string; message?: string; name?: string }
     | null;
+
+  // Con esta clave ya salió un mail, con otro texto: alguien lo editó entre un
+  // intento y el siguiente. El cliente ya lo tiene.
+  if (respuesta.status === 409 && cuerpo?.name === "invalid_idempotent_request") return { enviado: true, id: null };
 
   if (!respuesta.ok) {
     return {
@@ -168,19 +145,25 @@ export async function mandar(
   return { enviado: true, id: cuerpo?.id ?? null };
 }
 
-type DatosMail = {
-  email: string;
-  contacto: string | null;
-  empresa: string;
-  token: string;
-  score: number | null;
+const COLOR_NIVEL: Record<Nivel["id"], string> = {
+  inicial: "#e0492f",
+  en_desarrollo: "#b57400",
+  solido: "#1f9d63",
 };
+
+export function puntajeDe(score: number | null): Puntaje | null {
+  if (score === null) return null;
+  const { id, label } = nivelDeScore(score);
+  return { valor: score, nivel: label, color: COLOR_NIVEL[id] };
+}
+
+type DatosMail = Omit<DatosInforme, "link"> & { email: string; token: string };
 
 async function cargarDatos(diagnosticId: string): Promise<DatosMail | { motivo: string }> {
   const supabase = createAdminClient();
   const { data, error } = await supabase
     .from("diagnostics")
-    .select("status, score_general, titulo:results->facts->seo->>title, companies(name, contact_name, contact_email), share_tokens(token)")
+    .select("status, score_general, titulo:results->facts->seo->>title, titular:results->tesis->>titular, bajada:results->tesis->>bajada, companies(name, contact_name, contact_email), share_tokens(token)")
     .eq("id", diagnosticId)
     .maybeSingle();
 
@@ -205,75 +188,8 @@ async function cargarDatos(diagnosticId: string): Promise<DatosMail | { motivo: 
     contacto: empresa.contact_name ?? null,
     empresa: comoSeEscribe(empresa.name, [data.titulo]),
     token: share.token,
-    score: data.score_general,
+    puntaje: puntajeDe(data.score_general),
+    // Los informes de antes de analysis-2.0.0 no la tienen.
+    tesis: data.titular && data.bajada ? { titular: data.titular, bajada: data.bajada } : null,
   };
-}
-
-/** Escrito como lo mandaría una persona del equipo, no como una newsletter.
- *
- *  La primera versión tenía header navy con logo, banda de puntaje y botón con
- *  gradiente, y Gmail la clasificó en Promociones. Esta es a propósito casi
- *  texto plano: párrafos, un link a la vista y una firma. Sin imágenes, sin
- *  preheader oculto, sin tablas de maquetación. */
-function armarMail({
-  contacto,
-  empresa,
-  score,
-  link,
-}: DatosMail & { link: string }): { asunto: string; html: string; texto: string } {
-  const nombre = primerNombre(contacto);
-  const saludo = nombre ? `Hola ${nombre}, ¿cómo va?` : "Hola, ¿cómo va?";
-  const asunto = `Tu diagnóstico digital de ${empresa}`;
-
-  const puntaje =
-    score === null
-      ? ""
-      : ` Sacó ${score} de 100, que en nuestra escala es "${nivelDeScore(score).label.toLowerCase()}".`;
-
-  const parrafos = [
-    saludo,
-    `Ya está listo el diagnóstico de ${empresa}.${puntaje}`,
-    "Ahí vas a ver cómo está el sitio canal por canal, dónde se pueden estar escapando consultas y por dónde conviene empezar.",
-  ];
-  const cierre = "Si querés que lo repasemos juntos, respondé este mail y coordinamos.";
-  const firma = ["Saludos,", "Equipo de Qualita Studio"];
-
-  const texto = [...parrafos, link, cierre, firma.join("\n")].join("\n\n");
-
-  const e = escapar;
-  const p = (contenido: string) =>
-    `<p style="margin:0 0 16px;">${contenido}</p>`;
-
-  const html = `<!doctype html>
-<html lang="es">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${e(asunto)}</title>
-</head>
-<body style="margin:0;padding:24px 16px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#252851;">
-<div style="max-width:560px;">
-${parrafos.map((parrafo) => p(e(parrafo))).join("\n")}
-${p(`<a href="${e(link)}" style="color:#B50CC5;font-weight:bold;">Ver el diagnóstico de ${e(empresa)}</a>`)}
-${p(e(cierre))}
-<p style="margin:0;">${firma.map(e).join("<br>")}</p>
-</div>
-</body>
-</html>`;
-
-  return { asunto, html, texto };
-}
-
-function primerNombre(nombre: string | null): string | null {
-  const primero = nombre?.trim().split(/\s+/)[0];
-  return primero ? primero : null;
-}
-
-export function escapar(texto: string): string {
-  return texto
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 }

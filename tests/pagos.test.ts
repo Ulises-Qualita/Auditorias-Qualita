@@ -175,11 +175,11 @@ describe("empezar una compra", () => {
     const f = vi.fn<(...a: unknown[]) => Promise<Response>>(async () => Response.json({ init_point: "https://mp.test/pagar" }));
     vi.stubGlobal("fetch", f);
     const res = await comprar(pedido({ email: "Uli@Acme.com", monto: 1 }));
-    expect(await res.json()).toEqual({ url: "https://mp.test/pagar" });
+    expect(await res.json()).toEqual({ url: "https://mp.test/pagar", codigo: ID });
     const cobro = JSON.parse((f.mock.calls[0][1] as RequestInit).body as string);
     expect(cobro.items[0]).toMatchObject({ unit_price: 90000, currency_id: "ARS", quantity: 1 });
     expect(cobro.external_reference).toBe(ID);
-    expect(cobro.back_urls.success).toBe(`https://app.test/pago/${ID}`);
+    expect(cobro.back_urls.success).toBe(`https://app.test/pago/${ID}/listo`);
   });
 
   it("frena otra web, email malo, demasiados intentos y la falta de clave", async () => {
@@ -257,5 +257,27 @@ describe("empezar una compra", () => {
     expect(a).toMatch(/^[0-9a-f]{64}$/);
     expect(huellaDe("2800:0810:1:2:ffff:1:2:3")).toBe(a);
     expect(huellaDe("2800:810:1:3::1")).not.toBe(a);
+  });
+});
+
+describe("las dos pestañas", () => {
+  const params = Promise.resolve({ codigo: ID });
+  const espera = async () => (await import("@/app/(cliente)/pago/[codigo]/page")).default({ params, searchParams: Promise.resolve({}) });
+  const vuelta = async () => (await import("@/app/(cliente)/pago/[codigo]/listo/page")).default({ params, searchParams: Promise.resolve({}) });
+  const conIntento = (status: string) =>
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ results: [{ ...mp, status }] })));
+
+  it("acreditado: la de la web pasa al formulario y la de Mercado Pago no", async () => {
+    base({ ...fila, estado: "pagado" });
+    await expect(espera()).rejects.toMatchObject({ digest: expect.stringContaining(`/diagnostico?c=${ID}`) });
+    await expect(vuelta()).resolves.toBeTruthy();
+  });
+
+  it("sin acreditar, la de la web sigue esperando, también si lo rechazaron", async () => {
+    for (const status of ["pending", "rejected"]) {
+      conIntento(status);
+      await expect(espera()).resolves.toBeTruthy();
+    }
+    expect(acreditado()).toBe(false);
   });
 });

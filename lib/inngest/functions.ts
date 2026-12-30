@@ -4,6 +4,7 @@ import type { Recorrido } from "@/lib/analysis/collectors/crawlSite";
 import type { DatosMercado } from "@/lib/analysis/collectors/mercado";
 import type { PageSpeedFacts } from "@/lib/analysis/collectors/pageSpeed";
 import { enviarInformeListo, ErrorMailTransitorio } from "@/lib/email/informeListo";
+import { avisoAuditoriaFallida } from "@/lib/email/contenidos";
 import { avisarEquipo } from "@/lib/email/pagos";
 import { reservarReintento } from "@/lib/pagos/pagos";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -75,15 +76,15 @@ async function resolverFallo(
     const datos = await datosDeAviso(diagnosticId);
     if (!datos) return null;
     const listo = datos.status === "preliminary" || datos.status === "sent";
+    const aviso = listo
+      ? {
+          asunto: `El informe de ${datos.empresa} está listo, pero el mail no salió`,
+          parrafos: [`Hay que mandarle el link a ${datos.email}.`],
+        }
+      : avisoAuditoriaFallida(datos);
     return avisarEquipo(
-      listo ? `El informe de ${datos.empresa} está listo, pero el mail no salió` : `Falló la auditoría de ${datos.empresa}`,
-      listo
-        ? [`Hay que mandarle el link a ${datos.email}.`]
-        : [
-            `Es una auditoría paga de ${datos.email}. Ya la reintentamos y volvió a fallar.`,
-            `Motivo: ${datos.motivo}`,
-            "Desde la consola la podés relanzar. Si no se puede resolver, la devolución se hace en Mercado Pago.",
-          ],
+      aviso.asunto,
+      aviso.parrafos,
       `fallo-${diagnosticId}-${new Date().toISOString().slice(0, 13)}`,
       `/app/diagnosticos/${diagnosticId}`,
     );

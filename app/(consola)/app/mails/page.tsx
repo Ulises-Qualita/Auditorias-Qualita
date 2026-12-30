@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { exigirEquipo } from "@/lib/consola/sesion";
-import { configuracionFaltante } from "@/lib/email/informeListo";
+import { configuracion, configuracionFaltante } from "@/lib/email/informeListo";
+import { firmaGuardada, textosDe } from "@/lib/email/guardados";
+import { datosDeEjemplo } from "@/lib/email/prueba";
 import { dominioDeEnvio } from "@/lib/email/registros";
 import { CabeceraPagina, Panel } from "../_components/ui";
 import { BotonRevisar } from "./BotonRevisar";
@@ -17,27 +19,37 @@ export const metadata: Metadata = {
 const VARIABLES = [
   ["RESEND_API_KEY", "La API key de Resend."],
   ["EMAIL_FROM", "El remitente, con un dominio verificado en Resend."],
-  ["APP_URL", "La URL pública de la app, para armar el link del informe."],
+  ["APP_URL", "La URL pública de la app, para armar los links."],
 ] as const;
 
 export default async function MailsPage() {
   const { email } = await exigirEquipo();
   const faltan = configuracionFaltante();
   const dominio = dominioDeEnvio();
+  const { remitente, appUrl } = configuracion();
+  const [pago, informe, firma] = await Promise.all([textosDe("pago"), textosDe("informe"), firmaGuardada()]);
 
   return (
     <>
       <CabeceraPagina
         titulo="Prueba de mails"
-        desc="Mandá el mail de “tu diagnóstico está listo” con una auditoría ficticia, para ver cómo llega."
+        desc="Mirá, editá y probá todos los mails del flujo, desde el pago hasta el informe."
       />
 
-      <div className="grid max-w-3xl grid-cols-1 gap-5">
+      <div className="grid grid-cols-1 gap-5">
         <Panel
-          titulo="Enviar un mail de prueba"
-          desc="Es el mismo mail que recibe un cliente, con el asunto marcado como [Prueba]. El link abre el informe de una empresa inventada (Metalúrgica Ejemplo): no crea leads ni llama a Claude."
+          titulo="Mails del flujo"
+          desc="Lo que guardes acá es lo que reciben los clientes. La vista previa y las pruebas usan los datos de una empresa inventada: no crean leads ni gastan nada."
         >
-          <FormPrueba sugerido={email} deshabilitado={faltan.length > 0} />
+          <FormPrueba
+            datos={datosDeEjemplo()}
+            textosGuardados={{ pago, informe }}
+            firmaGuardada={firma}
+            sugerido={email}
+            remitente={remitente}
+            imagenesVisibles={appUrl.startsWith("https://")}
+            deshabilitado={faltan.length > 0}
+          />
         </Panel>
 
         <Panel
@@ -60,7 +72,7 @@ export default async function MailsPage() {
           )}
         </Panel>
 
-        <Panel titulo="Configuración del envío" desc="Las variables de entorno que usa el mail. No se muestran sus valores.">
+        <Panel titulo="Configuración del envío" desc="Las variables de entorno que usan los mails. No se muestran sus valores.">
           <ul className="grid gap-2">
             {VARIABLES.map(([nombre, desc]) => {
               const falta = faltan.includes(nombre);

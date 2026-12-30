@@ -3,22 +3,28 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-const CADA_MS = 6_000;
-/** Unos 3 minutos: una tarjeta se acredita en segundos, y lo demás llega por mail. */
-const VECES = 30;
+const CADA_MS = 5_000;
+/** Unos 30 minutos con la página a la vista. Después alcanza con recargarla, y
+ *  el link llega igual por mail. */
+const VECES = 360;
 
-/** Vuelve a pedir la página hasta que el pago se acredite. */
+/** Vuelve a pedir la página hasta que el pago se acredite. Mientras se paga,
+ *  esta pestaña queda oculta: ahí no consulta, y al volver lo hace enseguida. */
 export function Reintentar() {
   const router = useRouter();
   useEffect(() => {
     let veces = 0;
-    const reloj = setInterval(() => {
-      if (document.hidden) return;
+    const consultar = () => {
+      if (document.hidden || veces >= VECES) return;
       veces += 1;
-      if (veces > VECES) clearInterval(reloj);
-      else router.refresh();
-    }, CADA_MS);
-    return () => clearInterval(reloj);
+      router.refresh();
+    };
+    const reloj = setInterval(consultar, CADA_MS);
+    document.addEventListener("visibilitychange", consultar);
+    return () => {
+      clearInterval(reloj);
+      document.removeEventListener("visibilitychange", consultar);
+    };
   }, [router]);
   return null;
 }

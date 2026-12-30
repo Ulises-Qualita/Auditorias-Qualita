@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { esEmailValido, LARGOS } from "@/lib/diagnostico/validacion";
+import { abrirPestania, guardarLinkDePago } from "@/lib/pagos/pestania";
 
 export function FormPago({ precio }: { precio: string }) {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -29,6 +32,8 @@ export function FormPago({ precio }: { precio: string }) {
     }
     setError(null);
     setEnviando(true);
+    // Mercado Pago va en otra pestaña; esta queda esperando el pago.
+    const pestania = ruta === "/api/pagos" ? abrirPestania() : null;
     try {
       const res = await fetch(ruta, {
         method: "POST",
@@ -37,13 +42,21 @@ export function FormPago({ precio }: { precio: string }) {
       });
       const cuerpo = await res.json().catch(() => null);
       if (res.ok && typeof cuerpo?.url === "string") {
-        window.location.assign(cuerpo.url);
+        if (typeof cuerpo.codigo === "string") {
+          // Si el browser bloqueó la pestaña, la espera ofrece abrirla.
+          guardarLinkDePago(cuerpo.codigo, cuerpo.url);
+          pestania?.location.replace(cuerpo.url);
+          router.push(`/pago/${cuerpo.codigo}`);
+        } else {
+          router.push(cuerpo.url); // el simulado: ya está pago
+        }
         return; // sigue en "enviando": ya se está yendo
       }
       setError(cuerpo?.error ?? "No pudimos iniciar el pago. Probá en un momento.");
     } catch {
       setError("No pudimos conectarnos. Revisá tu conexión e intentá de nuevo.");
     }
+    pestania?.close();
     setEnviando(false);
   }
 
@@ -102,15 +115,15 @@ export function FormPago({ precio }: { precio: string }) {
           </button>
           <p className="mt-2 text-[0.82rem] text-tinta2">
             Este botón lo ve solo el equipo de Qualita. No cobra, pero la auditoría es real.{" "}
-            <Link href="/diagnostico?c=ejemplo" className="font-semibold text-magenta underline">
+            <Link href="/pago/ejemplo" className="font-semibold text-magenta underline">
               Ver el recorrido sin hacer una auditoría
             </Link>
           </p>
         </div>
       )}
       <p className="mt-4 text-[0.82rem] text-tinta2">
-        El pago se hace en Mercado Pago: nosotros no vemos los datos de tu tarjeta. Cuando se
-        acredita, cargás los datos de tu empresa y arrancamos.
+        El pago se hace en Mercado Pago, en una pestaña nueva: nosotros no vemos los datos de tu
+        tarjeta. Cuando se acredita, acá mismo cargás los datos de tu empresa y arrancamos.
       </p>
     </form>
   );

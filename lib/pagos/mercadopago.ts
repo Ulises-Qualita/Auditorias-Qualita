@@ -59,7 +59,8 @@ export async function crearCobro(pago: {
   monto: number;
 }): Promise<string> {
   const app = process.env.APP_URL?.trim().replace(/\/+$/, "") ?? "";
-  const vuelta = `${app}/pago/${pago.codigo}`;
+  // Se paga en otra pestaña: la de la web sigue en /pago/[codigo].
+  const vuelta = `${app}/pago/${pago.codigo}/listo`;
   const cobro = await pedir<{ init_point?: string }>("/checkout/preferences", {
     method: "POST",
     headers: { "x-idempotency-key": pago.id },

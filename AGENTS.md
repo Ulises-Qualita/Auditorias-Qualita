@@ -41,10 +41,10 @@ Estoy construyendo una plataforma donde una empresa completa un formulario y rec
 - Compra de prueba (2026-12-29): con el ajuste `compra_prueba` prendido en /app/pagos, quien tenga sesión @qualita.studio paga `PRECIO_PRUEBA_ARS` ($10, `lib/pagos/precio.ts`) en vez del precio normal. Es un cobro real y habilita una auditoría real. El monto lo decide el servidor (`precioDeCompra`), nunca el pedido.
 - Una auditoría paga que falla se relanza sola UNA vez, a los 10 minutos; si vuelve a fallar, sale un mail al equipo (`resolverFallo` en `lib/inngest/functions.ts`). Las devoluciones se hacen a mano en Mercado Pago.
 - "Simular pago" (`/api/pagos/simular`): para probar sin Mercado Pago. Anda en local y, publicado, SOLO con sesión de la consola, porque la auditoría que habilita es real y cuesta plata. Esos pagos quedan con `mp_payment_id` "simulado-…".
-- Recorrido de prueba sin gastar: `/diagnostico?c=ejemplo` → `/analizando/ejemplo` (espera simulada, con sus variantes) → `/d/ejemplo`. Usa las pantallas reales y no escribe nada.
+- Recorrido de prueba sin gastar: `/pago/ejemplo` (espera del pago) → `/diagnostico?c=ejemplo` → `/analizando/ejemplo` (espera simulada, con sus variantes) → `/d/ejemplo`. Usa las pantallas reales y no escribe nada.
 
 ## Flujo del producto
-0. Paga en `/pagar` (Mercado Pago) y vuelve a `/pago/[codigo]`; además le llega el link al formulario por mail.
+0. En `/pagar` pone su email y Mercado Pago se abre en una pestaña nueva. La de la web queda en `/pago/[codigo]` ("Esperando el pago") y pasa sola al formulario cuando se acredita; la de Mercado Pago termina en `/pago/[codigo]/listo`. Además le llega el link al formulario por mail.
 1. Empresa completa el form (`/diagnostico?c=<codigo>`): "Tu empresa" y "Para que el informe sea más preciso".
 2. Submit → crea registros → dispara análisis en background.
 3. Pantalla "analizando" con polling del status.
