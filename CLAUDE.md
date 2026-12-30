@@ -69,7 +69,8 @@ La búsqueda la ejecuta la API de Anthropic (server tool `web_search`, declarado
 
 ### Rutas
 
-- `/` — landing corta (hero, cómo funciona, cierre), con los CTA apuntando a `/pagar`.
+- `/` — landing con el diseño de `docs/Diseño` (secciones en `page.tsx`, piezas interactivas y estilos en `app/(cliente)/_landing/`), con los CTA apuntando a `/pagar`. El precio anterior y las cuotas salen de `lib/pagos/precio.ts`.
+- `/terminos` y `/privacidad` — textos legales, enlazados en el pie de la landing y en `/pagar`. Los datos de la empresa y la fecha salen de `lib/legal/titular.ts`; si cambia un proveedor, un dato del formulario o la política de devoluciones, se actualizan.
 - `/pagar` → `/pago/[codigo]` (espera, con Mercado Pago en otra pestaña, que vuelve a `/pago/[codigo]/listo`) → `/diagnostico?c=<codigo>`. El aviso de Mercado Pago entra por `/api/pagos/aviso`.
 - `/diagnostico` — form en 2 pasos (empresa → datos del negocio y contacto) con honeypot `company_website_url`; submit al route handler y redirección a `/analizando/[id]`.
 - `/analizando/[id]` — pantalla de espera con polling de `/api/diagnostics/[id]/status`.

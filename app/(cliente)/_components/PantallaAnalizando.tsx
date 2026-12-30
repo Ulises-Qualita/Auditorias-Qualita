@@ -3,25 +3,35 @@
 import {
   PASOS_ANALISIS as PASOS,
   calcularProgreso,
-  formatearTiempo,
   useSegundosAnalizando,
   type EstadoAnalisis,
 } from "@/lib/diagnostico/progreso";
-import { Auras } from "./Auras";
+import { Costado, Marco, Titulo } from "./Compra";
+import s from "./compra.module.css";
+import m from "./marca.module.css";
 
 /** Pantalla de espera del análisis. La comparten `/analizando/[id]` (después
  *  del submit, con polling) y `/d/[token]` (cuando el informe todavía está en
  *  pending o analyzing), para que sea el mismo diseño en los dos lados.
  *
- *  Los pasos y el cálculo del avance viven en lib/diagnostico/progreso.ts
- *  (ahí está qué es real y qué es estimado); la consola usa los mismos. */
+ *  El avance sale de lib/diagnostico/progreso.ts (ahí está qué es real y qué
+ *  es estimado). Acá cada canal se tilda cuando termina el paso que lo mira;
+ *  "Tu informe" es la parte más larga y no se tilda hasta que el servidor
+ *  confirma. */
+const CANALES: { nombre: string; ultimoPaso: number }[] = [
+  { nombre: "Tu web", ultimoPaso: 1 },
+  { nombre: "Google", ultimoPaso: 2 },
+  { nombre: "Publicidad en Google y Meta", ultimoPaso: 3 },
+  { nombre: "Instagram", ultimoPaso: 3 },
+  { nombre: "Tu competencia", ultimoPaso: 4 },
+  { nombre: "Tu informe", ultimoPaso: PASOS.length - 1 },
+];
 
 export function PantallaAnalizando({
   status = "analyzing",
   transcurridoMs = null,
   listo = false,
   reintento = false,
-  pie,
 }: {
   status?: EstadoAnalisis;
   /** Cuánto llevaba en 'analyzing' según el servidor, al momento de la consulta. */
@@ -30,154 +40,74 @@ export function PantallaAnalizando({
   listo?: boolean;
   /** Falló y espera el reintento automático: tarda minutos, no segundos. */
   reintento?: boolean;
-  pie?: React.ReactNode;
 }) {
   const segundos = useSegundosAnalizando(status, transcurridoMs, listo);
-  const { activo, porcentaje: progreso, enFila, pasado } = calcularProgreso(
-    status,
-    segundos,
-    listo,
-  );
+  const { activo, porcentaje, enFila, pasado } = calcularProgreso(status, segundos, listo);
   const pasoActual = activo >= 0 && activo < PASOS.length ? PASOS[activo] : null;
+  // El canal en curso es el primero que todavía no terminó.
+  const enCurso = enFila ? -1 : CANALES.findIndex((c) => activo <= c.ultimoPaso);
 
   return (
-    <section className="relative flex flex-1 items-center overflow-hidden bg-dark text-white">
-      <Auras />
-
-      <div className="relative z-10 mx-auto grid w-full max-w-[1040px] items-center gap-10 px-[clamp(18px,5vw,32px)] py-20 md:grid-cols-[1fr_minmax(0,460px)] md:gap-14">
-        <div>
-          <span
-            aria-hidden="true"
-            className={`inline-block font-display text-[2.2rem] leading-[0.7] font-bold text-white ${
-              listo ? "" : "motion-safe:animate-[spin_6s_linear_infinite]"
-            }`}
-          >
-            *
-          </span>
-
-          <h1 className="mt-3.5 max-w-[16ch] text-[clamp(1.8rem,4.5vw,2.7rem)] font-bold text-white">
-            {listo ? "Tu diagnóstico está listo" : "Estamos analizando tu presencia digital"}
-          </h1>
-          <p className="mt-2.5 max-w-[44ch] text-white/65">
-            {listo
-              ? "Te llevamos al informe en un segundo."
-              : enFila && reintento
-                ? "Algo se cortó y lo volvemos a intentar en unos minutos. No tenés que hacer nada: podés cerrar la pestaña y te avisamos por mail cuando esté listo."
-                : enFila
+    <Marco
+      costado={
+        <Costado titulo="Ya tenemos todo" nota="Lo que facturan e invierten no aparece en el informe.">
+          <span>No tenés que hacer nada más. Podés cerrar esta página: el link a tu informe te llega por mail.</span>
+        </Costado>
+      }
+    >
+      <div className={s.tarjeta}>
+        <span className={m.mk}>Generando tu diagnóstico</span>
+        {listo ? <Titulo claro="Tu diagnóstico" magenta="está listo." /> : <Titulo claro="Ya estamos" magenta="mirando tu negocio." />}
+        <p style={{ maxWidth: 560 }}>
+          {listo
+            ? "Te llevamos al informe en un segundo."
+            : enFila && reintento
+              ? "Algo se cortó y lo volvemos a intentar en unos minutos. No tenés que hacer nada: podés cerrar la pestaña y te avisamos por mail cuando esté listo."
+              : enFila
                 ? "Tu análisis está en la fila y arranca en unos segundos. Podés cerrar la pestaña: te avisamos por mail cuando esté listo."
-                : "Esto tarda entre 10 y 15 minutos: buscamos cómo te encuentran en Google y qué hace tu competencia. Podés cerrar la pestaña: te avisamos por mail cuando esté listo."}
-          </p>
+                : "En 15 a 20 minutos lo tenés listo en un link que podés abrir desde el celular o la computadora y compartir con tu equipo. Si cerrás, te lo mandamos por mail."}
+        </p>
 
-          {pie && <div className="mt-9 text-[0.78rem] text-white/35">{pie}</div>}
+        <div
+          role="progressbar"
+          aria-label="Avance del análisis"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(porcentaje)}
+          className={s.avance}
+        >
+          <div style={{ width: `${porcentaje}%` }} />
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-6 backdrop-blur-md sm:p-7">
-          <div className="flex items-end justify-between gap-4">
-            <span className="font-display text-[2.4rem] leading-none font-semibold tabular-nums">
-              {Math.round(progreso)}
-              <span className="text-[1.1rem] text-white/50">%</span>
-            </span>
-            <span className="pb-1 text-[0.82rem] text-white/45 tabular-nums">
-              {enFila ? (reintento ? "Reintentando" : "En la fila") : formatearTiempo(segundos)}
-            </span>
-          </div>
+        {/* Anuncia el paso nuevo a lectores de pantalla, sin el tick del reloj. */}
+        <p className="sr-only" aria-live="polite">
+          {listo ? "Análisis terminado" : (pasoActual?.titulo ?? "Análisis en la fila")}
+        </p>
 
-          <div
-            role="progressbar"
-            aria-label="Avance del análisis"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(progreso)}
-            className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10"
-          >
-            <div
-              className="h-full rounded-full transition-[width] duration-1000 ease-linear"
-              style={{ width: `${progreso}%`, background: "var(--grad)" }}
-            />
-          </div>
-
-          {/* Anuncia el paso nuevo a lectores de pantalla, sin el tick del reloj. */}
-          <p className="sr-only" aria-live="polite">
-            {listo ? "Análisis terminado" : (pasoActual?.titulo ?? "Análisis en la fila")}
-          </p>
-
-          <ol className="mt-6">
-            {PASOS.map((paso, i) => {
-              const estado = i < activo ? "hecho" : i === activo ? "activo" : "espera";
-              return (
-                <li
-                  key={paso.titulo}
-                  className={`flex gap-3.5 border-b border-white/[0.08] py-3 last:border-b-0 transition-opacity duration-500 ${
-                    estado === "espera" ? "opacity-35" : "opacity-100"
-                  }`}
-                >
-                  <IconoPaso estado={estado} />
-                  <div className="min-w-0">
-                    <span
-                      className={`block text-[0.95rem] ${
-                        estado === "activo" ? "font-semibold text-white" : "font-medium text-white/85"
-                      }`}
-                    >
-                      {paso.titulo}
-                    </span>
-                    <div
-                      className={`grid transition-[grid-template-rows] duration-500 ${
-                        estado === "activo" ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
-                      }`}
-                    >
-                      <span className="overflow-hidden text-[0.82rem] leading-snug text-white/55">
-                        <span className="block pt-1">
-                          {pasado && i === PASOS.length - 1
-                            ? "Ya casi: estamos terminando los últimos detalles."
-                            : paso.detalle}
-                        </span>
-                      </span>
-                    </div>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        </div>
+        <ol className={s.canales}>
+          {CANALES.map((canal, i) => {
+            const hecho = activo > canal.ultimoPaso;
+            const activa = i === enCurso;
+            return (
+              <li key={canal.nombre} className={hecho || activa ? undefined : s.pendiente}>
+                <span>
+                  {canal.nombre}
+                  {activa && pasoActual && (
+                    <small key={activo}>
+                      {pasado ? "Ya casi: estamos terminando los últimos detalles." : pasoActual.detalle}
+                    </small>
+                  )}
+                </span>
+                {hecho ? (
+                  <span aria-hidden="true" className={s.marca}>✓</span>
+                ) : activa ? (
+                  <span aria-hidden="true" className={s.giroChico} />
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
       </div>
-    </section>
-  );
-}
-
-function IconoPaso({ estado }: { estado: "hecho" | "activo" | "espera" }) {
-  if (estado === "hecho") {
-    return (
-      <span
-        aria-hidden="true"
-        className="mt-px flex h-[22px] w-[22px] flex-none items-center justify-center rounded-full"
-        style={{ background: "var(--grad)" }}
-      >
-        <svg viewBox="0 0 16 16" className="h-3 w-3" fill="none">
-          <path
-            d="M3.5 8.5l3 3 6-7"
-            stroke="white"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      </span>
-    );
-  }
-
-  if (estado === "activo") {
-    return (
-      <span aria-hidden="true" className="relative mt-px h-[22px] w-[22px] flex-none">
-        <span className="absolute inset-0 rounded-full border-2 border-white/15" />
-        <span className="absolute inset-0 animate-spin rounded-full border-2 border-transparent border-t-coral border-r-magenta" />
-      </span>
-    );
-  }
-
-  return (
-    <span
-      aria-hidden="true"
-      className="mt-px h-[22px] w-[22px] flex-none rounded-full border-2 border-white/30"
-    />
+    </Marco>
   );
 }

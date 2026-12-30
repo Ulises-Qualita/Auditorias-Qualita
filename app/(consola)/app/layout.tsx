@@ -38,7 +38,7 @@ export default async function ConsolaLayout({ children }: LayoutProps<"/app">) {
         : null;
 
   return (
-    <div className="grid min-h-dvh grid-cols-1 md:grid-cols-[250px_1fr]">
+    <div className="grid min-h-dvh grid-cols-1 grid-rows-[auto_1fr] md:grid-rows-1 md:grid-cols-[250px_1fr]">
       <Sidebar email={user.email} foto={foto} nuevos={nuevo} />
       <div className="flex min-w-0 flex-col bg-bg">
         <div className="w-full max-w-[1240px] px-[clamp(18px,3vw,30px)] py-[clamp(20px,3vw,30px)]">

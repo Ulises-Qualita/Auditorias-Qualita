@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { esEmailValido, LARGOS } from "@/lib/diagnostico/validacion";
+import s from "../_components/compra.module.css";
+import m from "../_components/marca.module.css";
 import { abrirPestania, guardarLinkDePago } from "@/lib/pagos/pestania";
 
 export function FormPago({ precio }: { precio: string }) {
@@ -67,64 +69,59 @@ export function FormPago({ precio }: { precio: string }) {
         void pagar("/api/pagos");
       }}
       noValidate
-      className="mt-8">
-      <label htmlFor="email" className="mb-1 block text-[0.9rem] font-semibold text-navy">
-        Tu email
-      </label>
-      <p id="email-ayuda" className="mb-2 text-[0.82rem] text-tinta2">
-        Ahí te mandamos el link para cargar los datos de tu empresa.
-      </p>
-      <input
-        id="email"
-        name="email"
-        type="email"
-        inputMode="email"
-        autoComplete="email"
-        placeholder="vos@tuempresa.com"
-        maxLength={LARGOS.contact_email}
-        value={email}
-        onChange={(e) => {
-          setEmail(e.target.value);
-          setError(null);
-        }}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? "email-ayuda email-error" : "email-ayuda"}
-        className={`w-full rounded-[12px] border-[1.5px] bg-white px-4 py-3.5 text-base text-navy transition outline-none placeholder:text-tinta2 focus:border-magenta focus:shadow-[0_0_0_4px_rgba(181,12,197,.1)] ${error ? "border-warn" : "border-linea"}`}
-      />
-      {error && (
-        <p id="email-error" role="alert" className="mt-1.5 text-[0.82rem] text-warn">
-          {error}
-        </p>
-      )}
-      <button
-        type="submit"
-        disabled={enviando}
-        className="mt-5 inline-flex w-full items-center justify-center rounded-[11px] bg-[image:var(--grad)] px-[26px] py-3.5 text-[0.95rem] font-semibold text-white shadow-[0_6px_18px_rgba(181,12,197,.28)] transition hover:not-disabled:-translate-y-px disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {enviando ? "Un momento…" : `Pagar ${precio}`}
+      className={s.formulario}
+    >
+      <div className={s.campo}>
+        <div className={s.campoCab}>
+          <label htmlFor="email" className={s.etiqueta}>
+            Tu email
+          </label>
+          <span id="email-ayuda" className={s.ayuda}>
+            Ahí te mandamos el link para cargar los datos de tu empresa.
+          </span>
+        </div>
+        <input
+          id="email"
+          name="email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
+          placeholder="nombre@tuempresa.com.ar"
+          maxLength={LARGOS.contact_email}
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            setError(null);
+          }}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? "email-ayuda email-error" : "email-ayuda"}
+          className={s.input}
+        />
+        {error && (
+          <p id="email-error" role="alert" className={s.error}>
+            {error}
+          </p>
+        )}
+      </div>
+      <button type="submit" disabled={enviando} className={`${m.cta} ${s.ctaAncho}`}>
+        {enviando ? "Un momento…" : <>Pagar {precio} <span aria-hidden="true">→</span></>}
       </button>
+      <p className={s.acepta}>
+        Al pagar aceptás los{" "}
+        <Link href="/terminos" target="_blank">términos y condiciones</Link> y la{" "}
+        <Link href="/privacidad" target="_blank">política de privacidad</Link>.
+      </p>
       {puedeSimular && (
-        <div className="mt-3">
-          <button
-            type="button"
-            onClick={() => void pagar("/api/pagos/simular")}
-            disabled={enviando}
-            className="inline-flex w-full items-center justify-center rounded-[11px] border-[1.5px] border-linea bg-white px-[26px] py-3.5 text-[0.95rem] font-semibold text-navy transition hover:not-disabled:border-tinta2 disabled:cursor-not-allowed disabled:opacity-60"
-          >
+        <div className={s.equipo}>
+          <span>Solo lo ve el equipo de Qualita. No cobra, pero la auditoría es real.</span>
+          <button type="button" onClick={() => void pagar("/api/pagos/simular")} disabled={enviando} className={s.contorno}>
             Simular pago
           </button>
-          <p className="mt-2 text-[0.82rem] text-tinta2">
-            Este botón lo ve solo el equipo de Qualita. No cobra, pero la auditoría es real.{" "}
-            <Link href="/pago/ejemplo" className="font-semibold text-magenta underline">
-              Ver el recorrido sin hacer una auditoría
-            </Link>
-          </p>
+          <Link href="/pago/ejemplo" className={`${s.secundario} ${s.subrayado}`}>
+            Ver el recorrido sin hacer una auditoría
+          </Link>
         </div>
       )}
-      <p className="mt-4 text-[0.82rem] text-tinta2">
-        El pago se hace en Mercado Pago, en una pestaña nueva: nosotros no vemos los datos de tu
-        tarjeta. Cuando se acredita, acá mismo cargás los datos de tu empresa y arrancamos.
-      </p>
     </form>
   );
 }

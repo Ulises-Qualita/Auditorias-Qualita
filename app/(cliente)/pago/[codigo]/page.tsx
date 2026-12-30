@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import s from "../../_components/compra.module.css";
 import { PantallaEsperandoPago } from "../../_components/PantallaEsperandoPago";
 import { AbrirPago } from "./AbrirPago";
 import { PagoDevuelto, PagoNoEncontrado } from "./Avisos";
@@ -21,9 +22,12 @@ export default async function PagoPage({ params }: PageProps<"/pago/[codigo]">) 
   if (codigo === "ejemplo") {
     return (
       <PantallaEsperandoPago email="prueba@ejemplo.com">
-        <Link href="/diagnostico?c=ejemplo" className="mt-8 inline-block font-semibold text-white underline">
-          Prueba: seguir como si se hubiera acreditado
-        </Link>
+        <div className={s.equipo}>
+          <span>Recorrido de prueba: simulá la respuesta de Mercado Pago</span>
+          <Link href="/diagnostico?c=ejemplo" className={s.contorno}>
+            Pago acreditado →
+          </Link>
+        </div>
       </PantallaEsperandoPago>
     );
   }
@@ -37,14 +41,16 @@ export default async function PagoPage({ params }: PageProps<"/pago/[codigo]">) 
   return (
     <PantallaEsperandoPago email={pago.email}>
       {rechazado ? (
-        <p role="alert" className="mt-6 rounded-[12px] border border-white/15 bg-white/[0.08] px-4 py-3 text-[0.9rem]">
+        <p role="alert" className={s.aviso} style={{ maxWidth: 520 }}>
           Mercado Pago no aprobó el último intento. Podés probar con otro medio de pago.
         </p>
       ) : null}
-      <AbrirPago codigo={pago.codigo} />
-      <Link href="/pagar" className="mt-6 inline-block text-[0.85rem] text-white/70 underline hover:text-white">
-        Volver a empezar
-      </Link>
+      <div className={s.acciones}>
+        <AbrirPago codigo={pago.codigo} />
+        <Link href="/pagar" className={`${s.secundario} ${s.subrayado}`}>
+          Volver a empezar
+        </Link>
+      </div>
       <Reintentar />
     </PantallaEsperandoPago>
   );

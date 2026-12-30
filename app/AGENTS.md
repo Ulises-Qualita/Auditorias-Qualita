@@ -7,9 +7,13 @@ La identidad ya está definida por el manual de marca. Respetala al pie; no inve
 ## Tipografías (Google Fonts)
 - **Unbounded** — títulos, números grandes y destacados. Pesos 500/600/700. Es display, geométrica, con personalidad.
 - **DM Sans** — todo el cuerpo de texto, tablas, labels, botones. Pesos 400/500/600/700.
-- **Mulish** — SOLO en el informe del cliente (`/d/[token]`), en todas sus láminas, porque el informe copia `docs/auditoria-ejemplo.html`. Se carga con `next/font` en `app/(cliente)/d/[token]/Laminas.tsx`; los estilos están en `informe.module.css` (láminas 16:9 fijas que escalan con el ancho; en pantallas angostas crecen con el contenido). La landing y la consola siguen en Unbounded + DM Sans.
+- **Mulish** — SOLO en el informe del cliente (`/d/[token]`), en todas sus láminas, porque el informe copia `docs/auditoria-ejemplo.html`. Se carga con `next/font` en `app/(cliente)/d/[token]/Laminas.tsx`; los estilos están en `informe.module.css` (láminas 16:9 fijas que escalan con el ancho; en pantallas angostas crecen con el contenido). La consola sigue en Unbounded + DM Sans.
+- **Lexend** — títulos de la landing y de la compra (300/400/500), con DM Sans en el cuerpo. Se carga en `app/(cliente)/layout.tsx`.
 - Dongle es SOLO para el logo; no se usa en la UI.
 - Importar ambas de Google Fonts.
+
+## Landing y compra (desde 2026-12-30)
+La landing, `/pagar`, la espera del pago, el formulario, `/analizando` y los avisos siguen `docs/Diseño` (el HTML que pasó Qualita), que manda sobre lo que dice este archivo: fondo `#0D0D1F`, paneles `#14152D`/`#1B1C3A`, magenta `#C72FD4`, gradiente `270deg #FE6F61 → #B50CC4`, textos blancos al 60 y al 86 %, cuadradito magenta en los kickers. Los estilos están en módulos CSS (`_components/marca.module.css`, `_components/compra.module.css`, `_landing/landing.module.css`); las entradas al bajar, en `_landing/Animaciones.tsx` (`data-rv`). El celular es adaptación nuestra: el diseño vino solo en escritorio. El informe (`/d/…`) y la consola no cambiaron: `_components/Shell.tsx` les deja la barra clara.
 
 ## Paleta (valores exactos, no aproximar)
 - `--navy: #252851` — color estructural y de texto sobre fondo claro. Base de las secciones oscuras. Es el "oscuro" de la marca (NO usar negro puro).

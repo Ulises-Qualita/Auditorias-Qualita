@@ -3,7 +3,10 @@
  *  agotó esperando). Mismo mensaje sobrio en los dos lados; el motivo técnico
  *  queda en la consola interna, no en la cara del cliente. */
 
+import { TarjetaMensaje } from "./Compra";
+import s from "./compra.module.css";
 import { WHATSAPP_QUALITA } from "./contacto";
+import m from "./marca.module.css";
 
 type Props = {
   titulo?: string;
@@ -19,32 +22,20 @@ export function PantallaSinInforme({
   conCta = true,
 }: Props) {
   return (
-    <section className="flex flex-1 items-center px-[clamp(18px,5vw,32px)] py-24">
-      <div className="mx-auto w-full max-w-[520px] text-center">
-        <span aria-hidden="true" className="font-display text-[2rem] leading-[0.7] font-bold text-coral">
-          *
-        </span>
-        <h1 className="mt-4 text-[1.6rem] font-bold">{titulo}</h1>
-        <p className="mt-3 text-tinta">
-          {children ?? (
-            <>
-              Algo se cortó mientras analizábamos tu presencia digital y ya estamos en eso. No hace
-              falta que pagues ni que cargues los datos de nuevo: te mandamos el informe por mail.
-            </>
-          )}
-        </p>
-        {conCta && (
-          <a
-            href={WHATSAPP_QUALITA}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-7 inline-flex items-center gap-2 rounded-full px-6 py-3 text-[0.92rem] font-bold text-white"
-            style={{ background: "var(--grad)" }}
-          >
-            Escribirle a Qualita por WhatsApp →
-          </a>
+    <TarjetaMensaje titulo={titulo}>
+      <p style={{ fontSize: 17, maxWidth: 520 }}>
+        {children ?? (
+          <>
+            Algo se cortó mientras analizábamos tu presencia digital y ya estamos en eso. No hace
+            falta que pagues ni que cargues los datos de nuevo: te mandamos el informe por mail.
+          </>
         )}
-      </div>
-    </section>
+      </p>
+      {conCta && (
+        <a href={WHATSAPP_QUALITA} target="_blank" rel="noopener noreferrer" className={`${m.cta} ${s.ctaMedio}`}>
+          Escribirnos por WhatsApp
+        </a>
+      )}
+    </TarjetaMensaje>
   );
 }

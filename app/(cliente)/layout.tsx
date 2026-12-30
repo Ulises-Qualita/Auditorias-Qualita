@@ -1,31 +1,18 @@
-import Image from "next/image";
-import Link from "next/link";
+import localFont from "next/font/local";
+
+import { Shell } from "./_components/Shell";
+
+// Lexend: los títulos de la landing y de la compra (docs/Diseño). El informe
+// no la usa. Como las otras, va en el repo (licencia OFL, subset latin).
+const lexend = localFont({
+  src: "../fonts/lexend.woff2",
+  variable: "--font-lexend",
+  weight: "100 900",
+  display: "swap",
+});
 
 /** Shell de la vista empresa: barra de marca + contenido.
  *  El route group `(cliente)` no agrega segmento a la URL. */
 export default function ClienteLayout({ children }: LayoutProps<"/">) {
-  return (
-    <div className="shell-cliente flex min-h-full flex-1 flex-col">
-      <header className="sticky top-0 z-50 border-b border-linea bg-white/85 backdrop-blur-md">
-        <div className="barra-cliente mx-auto flex h-16 w-full max-w-[940px] items-center justify-between px-[clamp(18px,5vw,32px)]">
-          <Link href="/" className="flex items-center">
-            <Image
-              src="/Logo-nuevo.png"
-              alt="Qualita Studio"
-              width={1140}
-              height={299}
-              priority
-              className="h-7 w-auto"
-            />
-          </Link>
-          <span className="hidden text-[0.8rem] font-medium text-tinta sm:block">
-            Auditoría digital
-          </span>
-        </div>
-      </header>
-
-      <main className="flex flex-1 flex-col">{children}</main>
-    </div>
-  );
+  return <Shell className={lexend.variable}>{children}</Shell>;
 }
-

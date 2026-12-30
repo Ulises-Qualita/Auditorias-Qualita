@@ -75,17 +75,25 @@ export const MANUALES: Array<Omit<ItemLanzamiento, "estado" | "hecho">> = [
     enlace: { href: "/app/pagos", texto: "Ir a Pagos" },
   },
   {
+    id: "precio",
+    grupo: "Legal y negocio",
+    titulo: "Precio anterior y cuotas confirmados",
+    detalle:
+      "La página muestra $150.000 tachado y 3 cuotas sin interés. Confirmar que ese precio se cobró de verdad y que la cuenta de Mercado Pago ofrece esas cuotas. Se cambian en lib/pagos/precio.ts.",
+  },
+  {
     id: "terminos",
     grupo: "Legal y negocio",
     titulo: "Términos y condiciones y política de privacidad",
-    detalle: "Hoy el sitio no tiene ninguna de las dos. El formulario guarda datos de contacto de las personas.",
+    detalle: 
+      "Están en /terminos y /privacidad. Falta cargar razón social, CUIT y domicilio en lib/legal/titular.ts y que un abogado revise los textos, incluida la inscripción de la base de datos ante la AAIP.",
   },
   {
     id: "arrepentimiento",
     grupo: "Legal y negocio",
     titulo: "Botón de arrepentimiento",
     detalle:
-      "En Argentina, quien vende online a consumidores tiene que mostrar un link visible para revocar la compra (Res. 424/2020). Confirmalo con el contador o el abogado.",
+      "En Argentina, quien vende online a consumidores tiene que mostrar un link visible para revocar la compra (Disposición 954/2025, que reemplazó a la Res. 424/2020). Hoy el sitio no lo menciona. Confirmalo con el contador o el abogado.",
   },
   {
     id: "facturacion",

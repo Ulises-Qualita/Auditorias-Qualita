@@ -1,0 +1,55 @@
+/* Términos y privacidad: una columna de lectura sobre el fondo de la landing. */
+.legal {
+  width: 100%;
+  max-width: 784px;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 40px 32px 96px;
+  font: 400 16px/1.65 var(--dm);
+  color: var(--tx2);
+  overflow-wrap: break-word;
+}
+.legal .fecha {
+  margin: 16px 0 0;
+  font-size: 14px;
+  color: var(--tx);
+}
+.legal h2 {
+  margin: 40px 0 0;
+  font: 500 22px/1.3 var(--lex);
+  letter-spacing: -0.4px;
+  color: #fff;
+  scroll-margin-top: 130px;
+}
+.legal p {
+  margin: 12px 0 0;
+}
+.legal ul {
+  margin: 12px 0 0;
+  padding-left: 20px;
+  list-style: disc;
+}
+.legal li {
+  margin-top: 8px;
+}
+.legal li::marker {
+  color: var(--mg);
+}
+.legal b {
+  font-weight: 600;
+  color: #fff;
+}
+.legal a {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 760px) {
+  .legal {
+    padding: 24px 20px 64px;
+  }
+  .legal h2 {
+    margin-top: 32px;
+    font-size: 20px;
+  }
+}

@@ -53,34 +53,44 @@ export function Sidebar({
     href === "/app" ? pathname === "/app" : pathname.startsWith(href);
 
   return (
-    <aside className="flex flex-col bg-sidebar px-3.5 py-5 text-white md:sticky md:top-0 md:h-dvh">
-      <Link href="/app" className="flex items-center gap-3 px-2 pt-1.5 pb-5">
+    <aside className="flex min-w-0 flex-col bg-sidebar px-3.5 py-3 text-white md:sticky md:top-0 md:h-dvh md:overflow-y-auto md:py-5 [@media(min-width:768px)_and_(max-height:800px)]:py-3">
+      <Link
+        href="/app"
+        className="flex items-center gap-3 px-2 pt-1.5 pb-3 md:pb-5 [@media(min-width:768px)_and_(max-height:800px)]:pb-2"
+      >
         <Image
           src="/qualita-logo-blanco.svg"
           alt="Qualita Studio"
           width={277}
           height={114}
           priority
-          className="h-10 w-auto"
+          className="h-8 w-auto md:h-10 [@media(min-width:768px)_and_(max-height:800px)]:h-8"
         />
       </Link>
 
-      <p className="px-2.5 pt-2 pb-2 text-[0.64rem] font-bold tracking-[0.16em] text-white/35 uppercase">
-        Trabajo
-      </p>
-      {trabajo.map((item) => (
-        <ItemNav key={item.href} item={item} activo={activo(item.href)} />
-      ))}
+      {/* En celular las secciones van en una fila que se desliza; desde tablet,
+          en columna. En notebooks (pantalla baja) la columna se compacta. */}
+      <nav
+        aria-label="Consola"
+        className="-mx-3.5 flex flex-none gap-1 overflow-x-auto px-3.5 pb-1 md:mx-0 md:flex-col md:gap-0 md:overflow-visible md:px-0"
+      >
+        <p className="hidden px-2.5 pt-2 pb-2 md:block [@media(min-width:768px)_and_(max-height:800px)]:pb-1 text-[0.64rem] font-bold tracking-[0.16em] text-white/35 uppercase">
+          Trabajo
+        </p>
+        {trabajo.map((item) => (
+          <ItemNav key={item.href} item={item} activo={activo(item.href)} />
+        ))}
 
-      <p className="px-2.5 pt-4 pb-2 text-[0.64rem] font-bold tracking-[0.16em] text-white/35 uppercase">
-        Cuenta
-      </p>
-      {cuenta.map((item) => (
-        <ItemNav key={item.href} item={item} activo={activo(item.href)} />
-      ))}
+        <p className="hidden px-2.5 pt-4 pb-2 md:block [@media(min-width:768px)_and_(max-height:800px)]:pt-2.5 [@media(min-width:768px)_and_(max-height:800px)]:pb-1 text-[0.64rem] font-bold tracking-[0.16em] text-white/35 uppercase">
+          Cuenta
+        </p>
+        {cuenta.map((item) => (
+          <ItemNav key={item.href} item={item} activo={activo(item.href)} />
+        ))}
+      </nav>
 
-      <div className="mt-auto border-t border-white/10 pt-3.5">
-        <div className="flex items-center gap-2.5 px-2 py-2">
+      <div className="mt-2 flex items-center border-t border-white/10 pt-1.5 md:mt-auto md:block md:pt-3.5 [@media(min-width:768px)_and_(max-height:800px)]:pt-1.5">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 px-2 py-2">
           <AvatarUsuario email={email} foto={foto} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[0.82rem] font-semibold" title={email}>
@@ -89,7 +99,7 @@ export function Sidebar({
             <span className="block text-[0.72rem] text-white/50">Equipo Qualita</span>
           </span>
         </div>
-        <div className="px-2 pt-1">
+        <div className="flex-none px-2 md:pt-1">
           <BotonSalir />
         </div>
       </div>
@@ -102,14 +112,14 @@ function ItemNav({ item, activo }: { item: Item; activo: boolean }) {
     <Link
       href={item.href}
       aria-current={activo ? "page" : undefined}
-      className={`relative flex items-center gap-3 rounded-[11px] px-3 py-2.5 text-[0.9rem] font-medium transition ${
+      className={`relative flex flex-none items-center gap-2 rounded-[11px] px-3 py-2.5 text-[0.9rem] font-medium whitespace-nowrap transition md:gap-3 [@media(min-width:768px)_and_(max-height:800px)]:py-1.5 ${
         activo ? "bg-white/10 text-white" : "text-white/70 hover:bg-white/5 hover:text-white"
       }`}
     >
       {activo ? (
         <span
           aria-hidden="true"
-          className="absolute top-1/2 -left-3.5 h-5 w-1 -translate-y-1/2 rounded-r"
+          className="absolute top-1/2 -left-3.5 hidden h-5 w-1 -translate-y-1/2 rounded-r md:block"
           style={{ background: "var(--grad)" }}
         />
       ) : null}
@@ -139,7 +149,15 @@ function IconoPanel() {
 
 function IconoAuditorias() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
       <path d="M14 3v5h5M9 13.5l2 2 4-4" />
     </svg>
@@ -196,7 +214,15 @@ function IconoMail() {
 
 function IconoPagos() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <rect x="2.5" y="5" width="19" height="14" rx="2" />
       <path d="M2.5 10h19M6.5 15h4" />
     </svg>
@@ -205,7 +231,15 @@ function IconoPagos() {
 
 function IconoLanzamiento() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d="M5 21V4" />
       <path d="M5 4h11l-2 4 2 4H5" />
     </svg>

@@ -1,165 +1,512 @@
 import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
 import { connection } from "next/server";
+import type { ReactNode } from "react";
 
 import { productoAbierto } from "@/lib/lanzamiento/estado";
-import { PRECIO_TEXTO } from "@/lib/pagos/precio";
-import { Auras } from "./_components/Auras";
-import { CtaAuditoria } from "./_components/CtaAuditoria";
+import { CUOTAS_SIN_INTERES, CUOTAS_TEXTO, PRECIO_ANTERIOR_TEXTO, PRECIO_TEXTO } from "@/lib/pagos/precio";
+import { Barra } from "./_components/Barra";
+import m from "./_components/marca.module.css";
+import { Animaciones } from "./_landing/Animaciones";
+import { Ejemplo } from "./_landing/Ejemplo";
+import { Hallazgos } from "./_landing/Hallazgos";
+import { Cruz, FlechaDerecha, IconoConsulta, Tilde, Trazo } from "./_landing/iconos";
+import s from "./_landing/landing.module.css";
+import { Preguntas } from "./_landing/Preguntas";
 
-/** Landing de la vista empresa. Versión corta a propósito: hero, tres pasos y
- *  el cierre. Todo lo que promete es lo que el diagnóstico realmente hace hoy
- *  (sitio, Google, medición); las redes todavía no se piden ni se analizan. */
+/** El link a la auditoría anonimizada completa. En null no se muestra: el
+ *  diseño lo dejó marcado como pendiente. */
+const AUDITORIA_COMPLETA: string | null = null;
+
 /** Cerrado al público, Google no la indexa todavía. `connection()`: el
  *  estado se lee en cada visita, no una vez al compilar (si no, el botón de
  *  /app/lanzamiento no cambiaría la landing hasta el próximo deploy). */
 export async function generateMetadata(): Promise<Metadata> {
   await connection();
-  return (await productoAbierto()) ? {} : { robots: { index: false, follow: false } };
+  return {
+    title: "Auditoría digital — Qualita Studio",
+    description:
+      "Cómo te encuentran en Google, si tu publicidad trabaja para vos, qué hace tu competencia y dónde se te pierden las consultas.",
+    ...((await productoAbierto()) ? {} : { robots: { index: false, follow: false } }),
+  };
 }
 
+/** Landing de la vista empresa. El diseño y los textos son los de docs/Diseño. */
 export default async function Landing() {
   await connection();
-  const disponible = await productoAbierto();
+  const hastaCuotas = CUOTAS_SIN_INTERES ? `hasta ${CUOTAS_SIN_INTERES} cuotas sin interés` : null;
+
   return (
-    <>
-      <section className="relative overflow-hidden bg-dark px-[clamp(18px,5vw,32px)] py-[clamp(56px,10vw,96px)] text-white">
-        <Auras />
-        <span
-          aria-hidden="true"
-          className="font-display absolute top-10 right-[7%] z-[2] text-[2.2rem] leading-[0.7] font-bold text-white/20"
-        >
-          *
-        </span>
+    <Animaciones className={s.raiz}>
+      <Barra inicio="https://qualita.studio" className={s.e1}>
+        <Link href="/pagar" className={`${m.cta} ${s.ctaBarra}`}>
+          Hacer mi auditoría <FlechaDerecha />
+        </Link>
+      </Barra>
 
-        <div className="relative z-10 mx-auto w-full max-w-[940px]">
-          <Kicker>Auditoría digital</Kicker>
-
-          <h1 className="font-display mt-[18px] max-w-[16ch] text-[clamp(2.1rem,5vw,3.4rem)] leading-[1.03] font-bold">
-            Conocé tu presencia digital.
-          </h1>
-
-          <p className="mt-4 max-w-[52ch] text-[1.05rem] text-white/75">
-            Revisamos tu sitio, las formas de contactarte, lo que Google lee de tu
-            página y si estás midiendo lo que pasa. Te devolvemos un informe claro,
-            con lo que está bien y lo que te está costando consultas.
-          </p>
-
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <CtaAuditoria disponible={disponible} className="inline-flex items-center gap-2 rounded-full bg-[image:var(--grad)] px-7 py-3.5 text-[0.95rem] font-semibold text-white shadow-[0_6px_18px_rgba(181,12,197,.32)] transition hover:-translate-y-px">
-              Pedir mi auditoría <Flecha />
-            </CtaAuditoria>
-          </div>
-
-          <p className="mt-5 text-[0.82rem] text-white/45">
-            {PRECIO_TEXTO}, pago único · analizamos información pública · no pedimos accesos ni
-            contraseñas
-          </p>
-        </div>
-      </section>
-
-      <section className="px-[clamp(18px,5vw,32px)] py-[clamp(48px,8vw,72px)]">
-        <div className="mx-auto w-full max-w-[940px]">
-          <KickerClaro>Cómo funciona</KickerClaro>
-          <h2 className="font-display mt-2.5 text-[clamp(1.5rem,3vw,2rem)] font-semibold text-navy">
-            Tres pasos
-          </h2>
-
-          <ol className="mt-8 grid gap-5 sm:grid-cols-3">
-            {PASOS.map((paso, indice) => (
-              <li
-                key={paso.titulo}
-                className="rounded-[16px] border border-linea bg-white p-6 shadow-[0_1px_2px_rgba(37,40,81,.04),0_6px_18px_rgba(37,40,81,.05)]"
-              >
-                <span className="font-display inline-flex h-9 w-9 items-center justify-center rounded-full bg-[image:var(--grad)] text-[0.95rem] font-bold text-white">
-                  {indice + 1}
-                </span>
-                <h3 className="mt-4 text-[1.02rem] font-semibold text-navy">
-                  {paso.titulo}
-                </h3>
-                <p className="mt-1.5 text-[0.92rem] text-tinta">{paso.texto}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      <section className="px-[clamp(18px,5vw,32px)] pb-[clamp(56px,9vw,88px)]">
-        <div className="relative mx-auto w-full max-w-[940px] overflow-hidden rounded-[20px] bg-dark px-[clamp(24px,5vw,48px)] py-[clamp(40px,6vw,56px)] text-white">
-          <Auras />
-          <div className="relative z-10">
-            <span
-              aria-hidden="true"
-              className="font-display block text-[1.8rem] leading-none font-bold text-white/70"
-            >
-              *
-            </span>
-            <h2 className="font-display mt-3 max-w-[20ch] text-[clamp(1.5rem,3vw,2.1rem)] leading-tight font-semibold">
-              Empezá por saber dónde estás parado
-            </h2>
-            <p className="mt-3 max-w-[46ch] text-white/70">
-              Un pago único de {PRECIO_TEXTO}. Lo que hagas con el informe, lo decidís vos.
+      <section className={s.hero}>
+        <div className={`${s.ancho} ${s.heroFila}`}>
+          <div className={s.heroTexto}>
+            <span className={`${s.ey} ${s.e1}`}>Auditoría digital para tu empresa</span>
+            <h1>
+              <span className={`${s.h1a} ${s.e2}`}>¿Cuántos clientes se te van</span>{" "}
+              <span className={`${s.h1b} ${s.e3}`}>sin que te enteres?</span>
+            </h1>
+            <p className={`${s.heroBajada} ${s.e4}`}>
+              En 15 a 20 minutos te mostramos cómo te encuentran en Google, si tu publicidad trabaja para vos, qué está
+              haciendo tu competencia y en qué parte se te pierden las consultas.
             </p>
-            <CtaAuditoria disponible={disponible} className="mt-7 inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-[0.95rem] font-semibold text-navy transition hover:-translate-y-px">
-              Pedir mi auditoría <Flecha />
-            </CtaAuditoria>
+            <div className={`${s.heroBotones} ${s.e5}`}>
+              <Link href="/pagar" className={`${m.cta} ${s.ctaGrande}`}>
+                Hacer mi auditoría <span aria-hidden="true">→</span>
+              </Link>
+              <a href="#ejemplo" className={s.enlace}>
+                Ver una auditoría real <Trazo><path d="M12 5v14M6 13l6 6 6-6" /></Trazo>
+              </a>
+            </div>
+            <div className={`${s.etiquetas} ${s.e6}`}>
+              <span>Lista en 15 a 20 minutos</span>
+              <span>Sin pedirte contraseñas</span>
+              <span>Con tu competencia al lado</span>
+            </div>
+          </div>
+          <div className={s.heroVisual}>
+            <div aria-hidden="true" className={s.halo} />
+            <div className={s.qHero}>
+              <div className={s.flota}>
+                <Image src="/landing/q.png" alt="" width={815} height={806} sizes="780px" loading="eager" fetchPriority="high" />
+              </div>
+            </div>
+            <div className={`${s.tarjeta} ${s.ficha} ${s.e7}`}>
+              <div className={s.fichaCab}>
+                <span>
+                  <Image src="/landing/isotipo.png" alt="" width={18} height={18} />
+                  Desarrolladora inmobiliaria · CABA
+                </span>
+                <span>Datos anonimizados</span>
+              </div>
+              <Hallazgos />
+            </div>
+          </div>
+        </div>
+
+        <div className={`${s.ancho} ${s.revisamos}`}>
+          <div className={s.revisamosCab}>
+            <span className={`${s.ey} ${s.e8}`}>Qué revisamos</span>
+            <span aria-hidden="true" className={s.e8} />
+          </div>
+          <div className={s.seis}>
+            {CANALES.map((canal, i) => (
+              <div key={canal.nombre} className={ENTRADAS[i]}>
+                <div className={`${canal.destacado ? s.brilla : s.tarjeta} ${s.canalCaja}`}>
+                  <div className={s.canalCab}>
+                    <span className={s.iconos}>
+                      {canal.iconos.map((icono, n) => (
+                        <span key={n}>{icono}</span>
+                      ))}
+                    </span>
+                    <span className={m.mk}>{i + 1}.</span>
+                  </div>
+                  <div>
+                    <h3>{canal.nombre}</h3>
+                    <span>({canal.aclara})</span>
+                  </div>
+                  <p>{canal.texto}</p>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
-    </>
+
+      <section aria-label="Respaldo" className={s.respaldo}>
+        <div className={`${s.ancho} ${s.respaldoGrilla}`}>
+          <div data-rv>
+            <span className={s.ey}>Nos respaldan</span>
+            <span>Formación, alianzas y cultura de trabajo.</span>
+          </div>
+          <div data-rv>
+            <Image src="/landing/universidad-palermo.png" alt="Universidad de Palermo" width={311} height={262} />
+            <span>Cátedra a cargo del equipo</span>
+          </div>
+          <div data-rv>
+            <Image src="/landing/digital-house.png" alt="Digital House" width={802} height={67} className={s.logoBajo} />
+            <span>En alianza</span>
+          </div>
+          <div data-rv>
+            <Image src="/landing/great-place-to-work.png" alt="Great Place to Work" width={296} height={299} />
+            <span>Certificada 2025 – 2026</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="ejemplo" className={`${s.seccion} ${s.banda}`}>
+        <div className={`${s.ancho} ${s.col56}`}>
+          <div className={s.cabeza}>
+            <div>
+              <span data-rv className={s.ey}>Una auditoría real</span>
+              <Titular claro="Esto es lo que" magenta="te llevás." />
+              <p data-rv className={s.bajada}>
+                Pantallas de una auditoría que hicimos para una desarrolladora de CABA. Tapamos los nombres; los números
+                son los reales.
+              </p>
+            </div>
+            {AUDITORIA_COMPLETA && (
+              <a data-rv href={AUDITORIA_COMPLETA} target="_blank" rel="noopener noreferrer" className={s.enlace}>
+                Abrir la auditoría completa <Trazo><path d="M7 17L17 7M8 7h9v9" /></Trazo>
+              </a>
+            )}
+          </div>
+          <Ejemplo />
+        </div>
+      </section>
+
+      <section className={s.seccion}>
+        <div className={`${s.ancho} ${s.col56} ${s.seguido}`}>
+          <span data-rv className={s.ey}>Lo que pasa seguido</span>
+          <h2 data-rv>
+            <span>Ponés plata en la web,</span> <span>en Instagram y en publicidad,</span>{" "}
+            <span>pero nadie te dice</span> <span>qué está funcionando.</span>
+          </h2>
+          <div className={s.pildoras}>
+            <Pildora color="#C72FD4" demora="0s">Web</Pildora>
+            <Corte />
+            <Pildora color="#FE6F61" demora="-1.3s">Redes</Pildora>
+            <Corte />
+            <Pildora color="#D24FDE" demora="-2.6s">Publicidad</Pildora>
+          </div>
+          <div className={s.tres}>
+            {[
+              "Pagás publicidad sin saber si te trae clientes.",
+              "Te escriben, pero no sabés de dónde vienen.",
+              "Tu competencia aparece y vos no.",
+            ].map((texto, i) => (
+              <div data-rv key={texto}>
+                <span>0{i + 1}</span>
+                <p>{texto}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="como-funciona" className={`${s.seccion} ${s.banda}`}>
+        <div className={`${s.ancho} ${s.col56}`}>
+          <div className={s.cabeza}>
+            <div>
+              <span data-rv className={s.ey}>Cómo funciona</span>
+              <Titular claro="De tu mail" magenta="a tu auditoría." />
+            </div>
+            <p data-rv className={s.bajada} style={{ maxWidth: 420 }}>
+              Son cuatro pasos. La auditoría tarda entre 15 y 20 minutos, según cuánta información tengas online. Si no
+              querés esperar, cerrá tranquilo: te llega por mail.
+            </p>
+          </div>
+          <div className={s.pasos}>
+            {/* Dibujos de cada paso: ilustran, no se leen. */}
+            <div className={s.pasosFila} aria-hidden="true">
+              <div data-rv className={`${s.tarjeta} ${s.mini} ${s.o1}`}>
+                <div className={s.miniCampo}>Tu mail<div>laura@empresa.com.ar</div></div>
+                <div className={s.miniBoton}>Ir a pagar <span className={s.nudge}>→</span></div>
+              </div>
+              <div data-rv className={`${s.tarjeta} ${s.mini} ${s.o2}`}>
+                <div className={s.mp}><span>MP</span>Mercado Pago</div>
+                <div className={s.miniChips}><span>Crédito</span><span>Débito</span></div>
+                <div className={s.miniPrecio}>
+                  {PRECIO_ANTERIOR_TEXTO && <s>{PRECIO_ANTERIOR_TEXTO}</s>} <strong>{PRECIO_TEXTO}</strong>
+                  {CUOTAS_SIN_INTERES && <><br />{CUOTAS_SIN_INTERES} cuotas sin interés</>}
+                </div>
+                <div className={s.aprobado}><span className={s.tic}>✓</span>Pago aprobado</div>
+              </div>
+              <div data-rv className={`${s.tarjeta} ${s.mini} ${s.o3}`}>
+                <div className={s.miniCampo}>
+                  Tu sitio web
+                  <div className={s.enfocado}>
+                    <span className={s.tipeo}>
+                      {[..."tuempresa.com.ar"].map((letra, i) => <span key={i}>{letra}</span>)}
+                      <i className={s.cursor} />
+                    </span>
+                  </div>
+                </div>
+                <div className={s.miniCampo}>Instagram de la marca<div>@tuempresa</div></div>
+                <div className={s.miniChips}><span>Servicios</span><span>CABA</span></div>
+              </div>
+              <div data-rv className={`${s.tarjeta} ${s.mini} ${s.o4}`}>
+                <div className={s.miniFila}><span>Armando tu auditoría…</span><span>15–20 min</span></div>
+                {["Google", "Publicidad", "Instagram", "Competencia"].map((canal, i) => (
+                  <div key={canal} className={s.miniFila}>
+                    <span>{canal}</span>
+                    <span className={s.tic} style={{ animationDelay: `${0.4 + i * 0.6}s` }}>{i < 3 ? "✓" : "…"}</span>
+                  </div>
+                ))}
+                <div className={s.miniAvance}><div /></div>
+              </div>
+            </div>
+            <div className={s.pasosFila} data-linea="grupo">
+              <div aria-hidden="true" className={s.riel} />
+              <div aria-hidden="true" className={s.trazo} data-linea="trazo" />
+              {PASOS.map((paso, i) => (
+                <div key={paso.titulo} data-linea="paso" className={`${s.paso} ${ORDENES[i]}`}>
+                  <div className={s.punto} data-linea="punto" />
+                  <span className={s.pasoTiempo}>{paso.tiempo}</span>
+                  <h3>{paso.titulo}</h3>
+                  <p>{paso.texto}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="precio" className={s.seccion}>
+        <div data-rv className={`${s.ancho} ${s.precio}`}>
+          <div className={s.precioIzq}>
+            <span data-rv className={s.ey}>Precio</span>
+            <div className={s.precioMontos}>
+              {PRECIO_ANTERIOR_TEXTO && <s data-rv>{PRECIO_ANTERIOR_TEXTO}</s>}
+              <div>
+                <span data-rv="crece" className={s.precioMonto}>{PRECIO_TEXTO}</span>
+                {CUOTAS_TEXTO && <span>o {CUOTAS_TEXTO}</span>}
+              </div>
+            </div>
+            <ul data-rv className={s.lista}>
+              {INCLUYE.map((texto) => (
+                <li key={texto}><span aria-hidden="true">→</span>{texto}</li>
+              ))}
+            </ul>
+            <div data-rv className={s.precioPie}>
+              <Link href="/pagar" className={`${m.cta} ${s.ctaGrande}`}>
+                Hacer mi auditoría <span aria-hidden="true" className={s.nudge}>→</span>
+              </Link>
+              <span>Mercado Pago · Débito o crédito</span>
+            </div>
+          </div>
+          <div className={s.precioDer}>
+            <div data-rv="diagonal" className={s.paraVos}>
+              <h3>Es para vos si…</h3>
+              <ul className={s.lista}>
+                {[
+                  "Ya vendés y tenés web o redes andando.",
+                  "Ponés plata en publicidad y no sabés qué te devuelve.",
+                  "Querés decidir dónde invertir con números.",
+                ].map((texto) => (
+                  <li key={texto}><span className={s.bola}><Tilde color="#5DCAA5" /></span>{texto}</li>
+                ))}
+              </ul>
+            </div>
+            <div data-rv="diagonal" className={s.noEsMomento}>
+              <h3>Quizás no es el momento si…</h3>
+              <ul className={s.lista}>
+                {[
+                  "Todavía estás definiendo qué vendés.",
+                  "No tenés web ni redes para revisar.",
+                  "Buscás que alguien lo resuelva sin mirar los datos.",
+                ].map((texto) => (
+                  <li key={texto}><span className={s.bola}><Cruz /></span>{texto}</li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section className={`${s.banda} ${s.confian}`}>
+        <div className={`${s.ancho} ${s.confianCab}`}>
+          <span data-rv className={s.ey}>Confían en nosotros</span>
+          <Titular claro="+300 empresas acompañadas" magenta="en 5 años." />
+          <p data-rv className={s.bajada}>Industrias, comercios, desarrolladoras y servicios.</p>
+        </div>
+        <div data-rv className={s.cinta}>
+          <div className={s.cintaMovil}>
+            {[false, true].map((copia) => (
+              <div key={String(copia)} aria-hidden={copia || undefined}>
+                {CLIENTES.map(([archivo, nombre, ancho, alto, mostrado]) => (
+                  <Image key={archivo} src={`/landing/clientes/${archivo}.png`} alt={copia ? "" : nombre} width={ancho} height={alto} loading="eager" style={{ height: mostrado }} />
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section id="preguntas" className={s.preguntas}>
+        <div className={`${s.ancho} ${s.preguntasCaja}`}>
+          <Titular claro="Preguntas" magenta="frecuentes." />
+          <Preguntas cuotas={CUOTAS_SIN_INTERES} />
+        </div>
+      </section>
+
+      <section className={s.cierre}>
+        <div aria-hidden="true" className={s.nubes}><div /><div /><div /><div /><div /></div>
+        <div className={s.cierreFila}>
+          <div className={s.cierreTexto}>
+            <h2>
+              <span data-rv>¿Querés saber dónde estás parado?</span> <span data-rv>Hacé tu auditoría.</span>
+            </h2>
+            <ul className={s.lista}>
+              {[
+                `${PRECIO_TEXTO}${PRECIO_ANTERIOR_TEXTO ? ` (antes ${PRECIO_ANTERIOR_TEXTO})` : ""}${hastaCuotas ? `, ${hastaCuotas}` : ""}.`,
+                "Lista en 15 a 20 minutos.",
+                "Sin pedirte contraseñas.",
+                "Con tu competencia al lado.",
+              ].map((texto) => (
+                <li data-rv key={texto}><span className={s.bola}><Tilde /></span>{texto}</li>
+              ))}
+            </ul>
+            <div data-rv>
+              <Link href="/pagar" className={s.ctaCierre}>
+                Hacer mi auditoría <FlechaDerecha />
+              </Link>
+            </div>
+          </div>
+          <div data-rv="q" className={s.qCierre}>
+            <div className={s.flota}>
+              <Image src="/landing/q.png" alt="" width={815} height={806} sizes="600px" loading="eager" />
+            </div>
+          </div>
+        </div>
+        <footer className={s.pie}>
+          <div className={s.ancho}>
+            <Image src="/landing/logo.png" alt="Qualita Studio" width={587} height={155} sizes="110px" />
+            <nav aria-label="Legales">
+              <Link href="/terminos">Términos y condiciones</Link>
+              <Link href="/privacidad">Política de privacidad</Link>
+            </nav>
+            <span>
+              © {new Date().getFullYear()} Qualita Studio · <a href="https://qualita.studio">qualita.studio</a>
+            </span>
+          </div>
+        </footer>
+      </section>
+    </Animaciones>
   );
 }
 
-const PASOS = [
+const ENTRADAS = [s.e8, s.e9, s.e10, s.e11, s.e12, s.e13];
+const ORDENES = [s.o1, s.o2, s.o3, s.o4];
+
+const CANALES: { nombre: string; aclara: string; texto: string; iconos: ReactNode[]; destacado?: boolean }[] = [
   {
-    titulo: "Pagás y cargás tus datos",
-    texto: "Con Mercado Pago. Después, un formulario corto, de dos pantallas.",
+    nombre: "Google",
+    aclara: "cómo te encuentran",
+    texto: "Si aparecés cuando buscan lo que vendés.",
+    iconos: [<Image key="g" src="/landing/google.svg" alt="" width={18} height={18} />],
   },
   {
-    titulo: "Analizamos",
-    texto:
-      "Tu sitio, sus vías de contacto, lo que lee Google y si tenés medición andando.",
+    nombre: "Publicidad",
+    aclara: "Google y Meta",
+    texto: "Cuánto anunciás y a dónde lleva cada clic.",
+    iconos: [
+      <Image key="ga" src="/landing/google-ads.svg" alt="" width={19} height={17} />,
+      <Image key="m" src="/landing/meta.svg" alt="" width={18} height={12} />,
+    ],
   },
   {
-    titulo: "Recibís tu informe",
-    texto:
-      "El estado de cada canal y por dónde se te están yendo las consultas.",
+    nombre: "Redes",
+    aclara: "tu Instagram",
+    texto: "Qué comunicás y cómo te va contra los demás.",
+    iconos: [<Image key="i" src="/landing/instagram.svg" alt="" width={18} height={18} />],
+  },
+  {
+    nombre: "Tu web",
+    aclara: "cómo está armada",
+    texto: "Si se entiende qué vendés o tiene errores.",
+    iconos: [<Trazo key="w"><rect x="3" y="4.5" width="18" height="13" rx="2" /><path d="M8 21h8M12 17.5V21M3 8.5h18" /></Trazo>],
+  },
+  {
+    nombre: "Consultas",
+    aclara: "de dónde llegan",
+    texto: "Si podés saber qué canal te trae cada cliente.",
+    iconos: [<IconoConsulta key="c" />],
+  },
+  {
+    nombre: "Tu competencia",
+    aclara: "qué está haciendo",
+    texto: "Hasta 3 competidores, o los buscamos nosotros.",
+    iconos: [
+      <Trazo key="t">
+        <circle cx="8" cy="9" r="3" />
+        <circle cx="16.5" cy="9" r="3" />
+        <path d="M3 19c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5M11.5 19c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5" />
+      </Trazo>,
+    ],
+    destacado: true,
   },
 ];
 
-function Kicker({ children }: { children: React.ReactNode }) {
+/** El paso 1 dice "tu mail" y no "tu nombre y tu mail", como el diseño: en
+ *  /pagar se pide solo el mail; el nombre va en el formulario. */
+const PASOS = [
+  {
+    tiempo: "1 minuto",
+    titulo: "Dejás tu mail",
+    texto: "Con eso alcanza para empezar. El mail nos sirve para mandarte la auditoría o avisarte si algo falla.",
+  },
+  {
+    tiempo: "En Mercado Pago",
+    titulo: "Pagás con débito o crédito",
+    texto: `Te llevamos a Mercado Pago.${CUOTAS_SIN_INTERES ? ` Con crédito, hasta ${CUOTAS_SIN_INTERES} cuotas sin interés.` : ""}`,
+  },
+  {
+    tiempo: "3 minutos",
+    titulo: "Completás los datos de tu empresa",
+    texto: "Tu web, tu Instagram, el rubro y, si querés, tus competidores.",
+  },
+  {
+    tiempo: "15 a 20 minutos",
+    titulo: "Recibís tu auditoría",
+    texto: "Te queda en un link que abrís desde el celu o la compu y podés compartir con tu equipo. Si te fuiste, te llega por mail.",
+  },
+];
+
+const INCLUYE = [
+  "Cómo aparece tu empresa en Google, y quién aparece cuando no estás.",
+  "Cómo funciona tu publicidad en Google y en Meta.",
+  "Qué comunicás en Instagram y qué hace tu competencia.",
+  "Si tu web está bien armada o tiene errores.",
+  "Si podés saber de dónde llega cada consulta.",
+];
+
+/** Archivo, nombre, tamaño real y alto con el que se muestra. */
+const CLIENTES: [string, string, number, number, number][] = [
+  ["ieb", "Grupo IEB", 134, 76, 44],
+  ["microsules", "Microsules Argentina", 212, 70, 38],
+  ["jj-rebuilders", "JJ Rebuilders", 86, 76, 44],
+  ["disegno-milano", "Disegno Milano", 212, 24, 18],
+  ["svn", "SVN", 126, 76, 44],
+  ["arteplac", "Arteplac", 212, 60, 32],
+  ["silvana-ciucci", "Silvana Ciucci", 212, 46, 24],
+  ["skiway", "Skiway", 212, 32, 20],
+  ["surland", "Surland", 212, 34, 20],
+  ["green-company", "Green Company", 212, 74, 38],
+];
+
+function Titular({ claro, magenta }: { claro: string; magenta: string }) {
   return (
-    <span className="flex items-center gap-2.5 text-[0.68rem] font-bold tracking-[0.2em] text-coral uppercase">
-      <span aria-hidden="true" className="h-px w-5 flex-none bg-coral" />
-      {children}
-    </span>
+    <h2 className={s.titular}>
+      <span data-rv>{claro}</span> <span data-rv>{magenta}</span>
+    </h2>
   );
 }
 
-function KickerClaro({ children }: { children: React.ReactNode }) {
+function Pildora({ color, demora, children }: { color: string; demora: string; children: string }) {
   return (
-    <span className="flex items-center gap-2.5 text-[0.7rem] font-bold tracking-[0.2em] text-magenta uppercase">
-      <span aria-hidden="true" className="h-0.5 w-5 flex-none rounded-sm bg-coral" />
-      {children}
-    </span>
+    <div className={s.pildora} style={{ animationDelay: demora }}>
+      <div data-rv="crece">
+        <span style={{ background: color }} />
+        {children}
+      </div>
+    </div>
   );
 }
 
-function Flecha() {
+function Corte() {
   return (
-    <svg
-      width="15"
-      height="15"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="flex-none"
-      aria-hidden="true"
-    >
-      <path d="M5 12h14" />
-      <path d="m13 6 6 6-6 6" />
-    </svg>
+    <div data-rv="linea" aria-hidden="true" className={s.corte}>
+      <span />
+      <i>✕</i>
+      <span />
+    </div>
   );
 }

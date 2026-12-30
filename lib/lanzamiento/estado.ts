@@ -9,7 +9,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
  *
  *  Cerrado es el estado por defecto y el de cualquier duda: si la tabla no
  *  está o la base no contesta, no se vende. Con el producto cerrado la landing
- *  se ve, pero sus botones avisan que todavía no abrimos; /pagar no deja
+ *  se ve y sus botones llevan a /pagar, que avisa que no abrimos y no deja
  *  comprar, salvo al equipo con sesión en la consola. Los informes ya
  *  enviados (/d/[token]) y los formularios ya pagados siguen andando. */
 

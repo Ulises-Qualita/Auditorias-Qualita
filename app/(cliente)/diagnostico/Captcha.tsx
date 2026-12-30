@@ -58,7 +58,7 @@ export function Captcha({ onToken, onFalla }: { onToken: (token: string) => void
         if (!vivo || !caja.current) return;
         id = turnstile.render(caja.current, {
           sitekey: CLAVE_CAPTCHA,
-          theme: "light",
+          theme: "dark",
           size: "flexible",
           language: "es",
           callback: (token: string) => avisos.current.onToken(token),
@@ -75,5 +75,5 @@ export function Captcha({ onToken, onFalla }: { onToken: (token: string) => void
     };
   }, []);
 
-  return <div ref={caja} className="mt-6 min-h-[65px]" />;
+  return <div ref={caja} className="min-h-[65px]" />;
 }
