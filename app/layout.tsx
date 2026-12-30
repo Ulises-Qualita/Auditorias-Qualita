@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { SITIO } from "@/lib/sitio";
 import "./globals.css";
 
 // Las fuentes van en el repo (app/fonts, de Google Fonts, licencia OFL) y no
@@ -24,9 +25,14 @@ const dmSans = localFont({
 });
 
 export const metadata: Metadata = {
-  title: "Autodiagnóstico Digital — Qualita Studio",
+  metadataBase: new URL(SITIO),
+  title: "Auditoría digital — Qualita Studio",
   description:
-    "¿Dónde se te escapan las consultas? Un diagnóstico gratuito de tu sitio, hecho sobre información pública verificable.",
+    "Cómo te encuentran en Google, si tu publicidad trabaja para vos, qué comunica tu Instagram y qué hace tu competencia.",
+  // El título y la descripción al compartir salen de los de cada página; la
+  // imagen, de opengraph-image.jpg (los informes tienen la suya en /d).
+  openGraph: { type: "website", siteName: "Qualita Studio", locale: "es_AR" },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

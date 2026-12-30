@@ -14,6 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: "Pedir mi auditoría — Qualita Studio",
     description: "Auditoría digital de tu empresa, con un informe claro por canal. Pago único.",
+    alternates: { canonical: "/pagar" },
     ...((await productoAbierto()) ? {} : { robots: { index: false, follow: false } }),
   };
 }

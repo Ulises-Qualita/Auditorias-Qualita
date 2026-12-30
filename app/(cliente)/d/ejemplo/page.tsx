@@ -11,7 +11,8 @@ import { Informe } from "../[token]/InformeDeck";
  *  que "ejemplo" nunca se busca como token. No lee la base. */
 
 export const metadata: Metadata = {
-  title: "Diagnóstico digital de ejemplo — Qualita Studio",
+  title: "Auditoría digital de ejemplo — Qualita Studio",
+  description: "Qué está funcionando, qué no y qué conviene arreglar primero.",
   robots: { index: false, follow: false },
 };
 

@@ -62,8 +62,9 @@ export async function generateMetadata({
 
   return {
     title: informe
-      ? `Diagnóstico digital de ${informe.company.name} — Qualita Studio`
-      : "Diagnóstico digital — Qualita Studio",
+      ? `Auditoría digital de ${informe.company.name} — Qualita Studio`
+      : "Auditoría digital — Qualita Studio",
+    description: "Qué está funcionando, qué no y qué conviene arreglar primero.",
     // La URL es un link privado que se comparte: que Google la indexe sería
     // publicar el diagnóstico de un cliente.
     robots: { index: false, follow: false },

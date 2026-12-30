@@ -25,9 +25,10 @@ const AUDITORIA_COMPLETA: string | null = null;
 export async function generateMetadata(): Promise<Metadata> {
   await connection();
   return {
-    title: "Auditoría digital — Qualita Studio",
+    title: "Auditoría digital para tu empresa — Qualita Studio",
     description:
-      "Cómo te encuentran en Google, si tu publicidad trabaja para vos, qué hace tu competencia y dónde se te pierden las consultas.",
+      "En 15 a 20 minutos: cómo te encuentran en Google, si tu publicidad trabaja para vos, qué hace tu competencia y dónde se te pierden las consultas.",
+    alternates: { canonical: "/" },
     ...((await productoAbierto()) ? {} : { robots: { index: false, follow: false } }),
   };
 }
