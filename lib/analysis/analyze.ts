@@ -447,7 +447,7 @@ export async function prepararAnalisis(
       warnings: [
         ...facts.warnings,
         ...(mercado ? avisosDeMercado(mercado) : []),
-        ...(instagram ? avisoDeInstagram(instagram.facts) : []),
+        ...(instagram ? avisoDeInstagram(instagram) : []),
       ],
       fetch: { ...facts.fetch, html: null },
     };

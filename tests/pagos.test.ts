@@ -65,6 +65,20 @@ describe("acreditar", () => {
     expect(estado.link).toHaveBeenCalledOnce();
   });
 
+  it("le avisa al equipo de cada pago; el de prueba lo dice y el simulado no avisa", async () => {
+    await aplicarPago(mp);
+    expect(estado.aviso).toHaveBeenCalledOnce();
+    expect(estado.aviso.mock.calls[0]).toEqual([
+      "Nuevo pago en Auditorías: $90.000", [expect.stringContaining("uli@acme.com"), expect.any(String)], `pago-nuevo-${ID}`, "/app/pagos",
+    ]);
+    base({ ...fila, monto: 10 });
+    await aplicarPago({ ...mp, transaction_amount: 10 });
+    expect(estado.aviso.mock.calls[1][0]).toBe("Compra de prueba en Auditorías: $10");
+    base(fila);
+    await aplicarPago({ ...mp, id: "simulado-1" });
+    expect(estado.aviso).toHaveBeenCalledTimes(2);
+  });
+
   it.each(["pending", "in_process", "rejected", "cancelled", "authorized"])("%s no acredita", async (status) => {
     await aplicarPago({ ...mp, status });
     expect(cambios()).toEqual([]);

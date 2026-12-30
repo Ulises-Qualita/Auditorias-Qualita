@@ -1,7 +1,7 @@
 import sharp from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { consultarInstagram, ritmo } from "@/lib/analysis/collectors/instagram";
+import { avisoDeInstagram, consultarInstagram, ritmo } from "@/lib/analysis/collectors/instagram";
 import { armarBloque, completarInstagram, enCorto, hayQueLeerMarca, interpretar } from "@/lib/analysis/marca";
 import { normalizarRed, usuarioInstagram } from "@/lib/diagnostico/validacion";
 
@@ -44,6 +44,19 @@ describe("consultarInstagram", () => {
     expect(r.facts.posts.map((p) => [p.tipo, p.meGusta])).toEqual([["carrusel", null], ["imagen", 5], ["imagen", 5]]);
     expect(r.imagenes.posts[0]?.mini).toMatch(/^data:image\/webp;base64,/);
     expect(hayQueLeerMarca(r)).toBe(true);
+  });
+
+  it("los links al servidor de un proveedor de internet se piden al general", async () => {
+    perfil = [{ username: "acme", followersCount: 1, latestPosts: [1, 2, 3].map((d) => post(d, { displayUrl: "https://instagram.fcps3-1.fna.fbcdn.net/v/a.jpg?oh=1" })) }];
+    const normal = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (String(url).includes(".fna.")) throw new Error("no contesta");
+      return normal(url, init);
+    });
+    const r = (await consultarInstagram("acme"))!;
+    expect(hayQueLeerMarca(r)).toBe(true);
+    expect(avisoDeInstagram(r)).toEqual([]);
+    expect(avisoDeInstagram({ ...r, imagenes: { avatar: null, posts: [null, null, null] } })[0]).toContain("no se pudieron ver");
   });
 
   it("no baja imágenes de un host que no es de Instagram", async () => {

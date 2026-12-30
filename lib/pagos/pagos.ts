@@ -3,6 +3,7 @@ import "server-only";
 import { avisarEquipo, enviarLinkFormulario } from "@/lib/email/pagos";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { buscarPagos, leerPago, type PagoMP } from "./mercadopago";
+import { PRECIO_PRUEBA_ARS, textoPrecio } from "./precio";
 
 /** El ciclo de un pago: pendiente → pagado → (devuelto).
  *
@@ -89,6 +90,22 @@ export async function aplicarPago(mp: PagoMP): Promise<void> {
   // idempotencia evita que salga repetido.
   if (pago.estado !== "devuelto" && !pago.aviso_enviado_en && !pago.usado_en) {
     const mail = await enviarLinkFormulario(pago);
+    // Los simulados no son ventas. Los de prueba sí se avisan, y lo dicen.
+    if (!mpId.startsWith("simulado-")) {
+      const prueba = pago.monto === PRECIO_PRUEBA_ARS;
+      await avisarEquipo(
+        `${prueba ? "Compra de prueba" : "Nuevo pago"} en Auditorías: ${textoPrecio(pago.monto)}`,
+        [
+          `${pago.email} pagó ${textoPrecio(pago.monto)} por una auditoría. Es el pago ${mpId} de Mercado Pago.`,
+          mail.enviado
+            ? "Ya le mandamos el link al formulario. Cuando lo complete, la auditoría arranca sola."
+            : "El mail con el link al formulario no salió. Si no lo completó desde la web, hay que pasárselo.",
+        ],
+        `pago-nuevo-${pago.id}`,
+        "/app/pagos",
+      );
+    }
+    // Al final: si uno de los dos tiró, el próximo aviso reintenta ambos.
     if (mail.enviado) {
       await supabase.from("pagos").update({ aviso_enviado_en: new Date().toISOString() }).eq("id", pago.id);
     }

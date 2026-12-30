@@ -145,11 +145,23 @@ export function ritmo(fechas: number[], ahora: number): InstagramFacts["ritmo"] 
   };
 }
 
+/** El servidor general de Instagram. A veces los links vienen apuntando a uno
+ *  instalado en un proveedor de internet (instagram.xxx.fna.fbcdn.net), que no
+ *  contesta desde afuera; el mismo link anda en el general. */
+const CDN_GENERAL = "scontent.cdninstagram.com";
+
 /** Solo del CDN de Instagram: la dirección viene de afuera. */
 async function imagen(url: string | undefined): Promise<Buffer | null> {
+  if (!url || !URL.canParse(url)) return null;
+  const original = new URL(url);
+  if (original.protocol !== "https:" || !/\.(cdninstagram\.com|fbcdn\.net)$/.test(original.hostname)) return null;
+  const general = new URL(url);
+  general.hostname = CDN_GENERAL;
+  return (await bajar(general)) ?? (original.hostname === CDN_GENERAL ? null : bajar(original));
+}
+
+async function bajar(destino: URL): Promise<Buffer | null> {
   try {
-    const destino = new URL(url ?? "");
-    if (destino.protocol !== "https:" || !/\.(cdninstagram\.com|fbcdn\.net)$/.test(destino.hostname)) return null;
     const r = await fetch(destino, { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(15_000) });
     if (!r.ok || Number(r.headers.get("content-length") ?? 0) > 8_000_000) return null;
     return Buffer.from(await r.arrayBuffer());
@@ -171,11 +183,15 @@ async function reducir(bytes: Buffer, ancho: number, alto?: number): Promise<str
 }
 
 /** Lo que quedó sin ver, en palabras del informe. */
-export function avisoDeInstagram(facts: InstagramFacts): string[] {
+export function avisoDeInstagram({ facts, imagenes }: InstagramMedido): string[] {
   if (facts.estado === "no_consultado") {
     return ["Instagram: no se pudo consultar el perfil en esta corrida. Queda a validar."];
   }
   if (facts.estado === "sin_resultados") return [`Instagram: no encontramos el perfil @${facts.usuario}. Queda a validar.`];
   if (facts.privado) return [`Instagram: la cuenta @${facts.usuario} es privada, no se ven sus publicaciones.`];
+  if (facts.posts.length > 0 && !imagenes.posts.some(Boolean)) {
+    console.warn(`[instagram] no se pudo bajar ninguna imagen de @${facts.usuario}: el informe sale sin sus láminas`);
+    return ["Instagram: no se pudieron ver las imágenes de las publicaciones en esta corrida. Queda a validar."];
+  }
   return [];
 }
