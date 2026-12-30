@@ -1,6 +1,7 @@
 import Image from "next/image";
 
 import type { BloqueMarca } from "@/lib/analysis/marcaSchema";
+import type { PerfilInstagram } from "@/lib/diagnostico/hechos";
 import { Lamina } from "./Laminas";
 import s from "./informe.module.css";
 
@@ -18,8 +19,8 @@ const ESTADO = {
   a_validar: ["A validar", s.estPend],
 } as const;
 
-export function Marca({ empresa, pg, bloque }: Props) {
-  const { marca, perfil, captura, miniaturas } = bloque;
+export function Marca({ empresa, pg, bloque, perfilIg }: Props & { perfilIg: PerfilInstagram | null }) {
+  const { marca, captura } = bloque;
   return (
     <Lamina tono="light" empresa={empresa} pg={pg} kicker="Marca" titulo={marca.titulo} conclusion={marca.conclusion}>
       <div className={s.marcaFila}>
@@ -32,21 +33,7 @@ export function Marca({ empresa, pg, bloque }: Props) {
           )}
           <figure className={s.marcaLado}>
             <figcaption>En Instagram</figcaption>
-            <div className={s.perfilIg}>
-              <div className={s.perfilCab}>
-                {perfil.avatar && <Image unoptimized src={perfil.avatar} alt="" width={80} height={80} />}
-                <div>
-                  <b>@{perfil.usuario}</b>
-                  {perfil.nombre && <span>{perfil.nombre}</span>}
-                </div>
-              </div>
-              {perfil.bio && <p>{perfil.bio}</p>}
-              <div className={s.perfilPosts}>
-                {miniaturas.slice(0, 3).map((src, i) => (
-                  <Image key={i} unoptimized src={src} alt="" width={110} height={138} />
-                ))}
-              </div>
-            </div>
+            <CelularInstagram bloque={bloque} datos={perfilIg} />
           </figure>
         </div>
         <dl className={s.aspectos}>
@@ -63,6 +50,69 @@ export function Marca({ empresa, pg, bloque }: Props) {
       </div>
     </Lamina>
   );
+}
+
+/** Su perfil tal como se ve en la app, dentro de un celular. Todo es real:
+ *  un número que no se leyó no se dibuja. */
+function CelularInstagram({ bloque: { perfil, miniaturas }, datos }: { bloque: BloqueMarca; datos: PerfilInstagram | null }) {
+  const numeros = [
+    [datos?.publicaciones, "publicaciones"],
+    [datos?.seguidores, "seguidores"],
+    [datos?.seguidos, "seguidos"],
+  ].filter((n): n is [number, string] => typeof n[0] === "number");
+  return (
+    <div className={`${s.telefono} ${s.ig}`} role="img" aria-label={`El perfil de Instagram @${perfil.usuario}`}>
+      <div className={s.igBarra}>
+        <Trazo d="M15 5l-7 7 7 7" />
+        <b>{perfil.usuario}</b>
+        <Trazo d="M5 12h.01M12 12h.01M19 12h.01" grosor={3} />
+      </div>
+      <div className={s.igCab}>
+        {perfil.avatar && <Image unoptimized src={perfil.avatar} alt="" width={80} height={80} />}
+        <div>
+          {numeros.map(([n, rotulo]) => (
+            <div key={rotulo}>
+              <b>{comoInstagram(n)}</b>
+              <span>{rotulo}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className={s.igBio}>
+        {perfil.nombre && <b>{perfil.nombre}</b>}
+        {perfil.bio && <p>{perfil.bio.replace(/\n\s*\n/g, "\n")}</p>}
+        {datos?.link && <span>{datos.link.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}</span>}
+      </div>
+      <div className={s.igBotones}>
+        <span>Seguir</span>
+        <span>Mensaje</span>
+      </div>
+      <div className={s.igSolapas}>
+        <Trazo d="M4 4h16v16H4zM4 9.3h16M4 14.7h16M9.3 4v16M14.7 4v16" />
+        <Trazo d="M4 4h16v16H4zM10 8.5l6 3.5-6 3.5z" />
+        <Trazo d="M4 5h16v15H4zM12 13a2.2 2.2 0 100-4.4 2.2 2.2 0 000 4.4M8 17.5c.6-2 2.1-3 4-3s3.4 1 4 3" />
+      </div>
+      <div className={s.igFotos}>
+        {miniaturas.slice(0, 9).map((src, i) => (
+          <Image key={i} unoptimized src={src} alt="" width={110} height={138} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const Trazo = ({ d, grosor = 1.7 }: { d: string; grosor?: number }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={grosor} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d={d} />
+  </svg>
+);
+
+/** Como los abrevia la app: 9.400, 30,4 mil, 1,2 M. */
+function comoInstagram(n: number): string {
+  const corto = (x: number) => String(Math.floor(x * 10) / 10).replace(".", ",");
+  if (n >= 1_000_000) return `${corto(n / 1_000_000)} M`;
+  if (n >= 10_000) return `${corto(n / 1000)} mil`;
+  return String(n).replace(/\B(?=(\d{3})+$)/g, ".");
 }
 
 export function Instagram({ empresa, pg, bloque }: Props) {

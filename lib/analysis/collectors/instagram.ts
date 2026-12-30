@@ -9,7 +9,7 @@ import { apify, fallo, type Base } from "./mercado";
  *  imágenes van aparte, porque el informe y la lectura de marca (marca.ts) las
  *  necesitan y los links de Instagram vencen a los pocos días. */
 
-export const INSTAGRAM_VERSION = "instagram-1.0.0";
+export const INSTAGRAM_VERSION = "instagram-1.1.0";
 
 const ACTOR = "apify~instagram-profile-scraper";
 const MAX_POSTS = 12;
@@ -31,6 +31,8 @@ export type InstagramFacts = Base & {
   bio: string | null;
   link: string | null;
   seguidores: number | null;
+  /** A cuántas cuentas sigue. Desde instagram-1.1.0. */
+  seguidos?: number | null;
   /** Todas las que tiene la cuenta, no solo las leídas. */
   publicaciones: number | null;
   privado: boolean;
@@ -52,6 +54,7 @@ type PerfilApify = {
   biography?: string;
   externalUrl?: string;
   followersCount?: number;
+  followsCount?: number;
   postsCount?: number;
   private?: boolean;
   profilePicUrl?: string;
@@ -104,6 +107,7 @@ export async function consultarInstagram(cargado: string): Promise<InstagramMedi
       bio: perfil.biography?.trim() || null,
       link: perfil.externalUrl ?? null,
       seguidores: perfil.followersCount,
+      seguidos: perfil.followsCount ?? null,
       publicaciones: perfil.postsCount ?? null,
       privado: perfil.private === true,
       posts: crudos.map((p) => ({

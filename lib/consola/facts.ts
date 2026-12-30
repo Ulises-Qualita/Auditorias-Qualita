@@ -231,6 +231,17 @@ export const facts = z.looseObject({
     })
     .nullish(),
 
+  // Desde analysis-2.11.0.
+  instagram: z
+    .looseObject({
+      estado: z.string(),
+      seguidores: z.number().nullish(),
+      seguidos: z.number().nullish(),
+      publicaciones: z.number().nullish(),
+      link: z.string().nullish(),
+    })
+    .nullish(),
+
   // Desde analysis-2.5.0.
   mercado: z
     .looseObject({

@@ -1830,14 +1830,13 @@ ul.b li::before {
 /* ===== Marca e Instagram (analysis-2.11.0) ===== */
 .marcaFila {
   display: grid;
-  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr);
-  gap: 5em;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6em;
   align-items: center;
 }
 .marcaPar {
   display: flex;
-  gap: 2.4em;
-  align-items: stretch;
+  gap: 3em;
 }
 .marcaLado {
   margin: 0;
@@ -1845,72 +1844,150 @@ ul.b li::before {
   flex-direction: column;
   min-width: 0;
 }
-.marcaLado:last-child {
-  flex: 1;
-}
 .marcaLado figcaption {
   font-size: 1.32em;
   color: var(--muted);
   margin-bottom: 0.7em;
 }
 .telefono {
-  width: 17em;
-  height: 33em;
+  width: 19em;
+  height: 36em;
   object-fit: cover;
   object-position: top;
-  border-radius: 1.6em;
-  border: 0.45em solid var(--navy);
+  border-radius: 2.2em;
+  border: 0.5em solid var(--navy);
+  background: #fff;
+  box-shadow: 0 1.2em 3em rgba(37, 40, 81, 0.14);
 }
-.perfilIg {
-  flex: 1;
-  border: 1px solid var(--linea);
-  border-radius: 1.1em;
-  padding: 1.6em;
+/* El perfil de Instagram, con las proporciones de la app. Los colores son los
+ * de Instagram, no los de la marca: tiene que parecer una captura. */
+.ig {
+  overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: 1.2em;
+  color: #0c1014;
 }
-.perfilCab {
+.ig svg {
+  width: 1.5em;
+  height: 1.5em;
+  flex: none;
+}
+.igBarra {
   display: flex;
   align-items: center;
-  gap: 1.1em;
+  justify-content: space-between;
+  gap: 0.6em;
+  padding: 1.1em 0.9em 0.7em;
 }
-.perfilCab img {
-  width: 5em;
-  height: 5em;
+.igBarra b {
+  font-size: 1.15em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.igCab {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 0.3em 0.9em 0;
+}
+.igCab img {
+  width: 4.1em;
+  height: 4.1em;
+  flex: none;
   border-radius: 50%;
+  border: 1px solid #dbdfe4;
 }
-.perfilCab > div {
+.igCab > div {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4em;
+}
+.igCab > div > div {
   min-width: 0;
 }
-.perfilCab b,
-.perfilCab span {
+.igCab b,
+.igCab span {
   display: block;
-  font-size: 1.4em;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
+  line-height: 1.25;
+  white-space: nowrap;
 }
-.perfilCab span {
-  font-size: 1.25em;
-  color: var(--muted);
+.igCab b {
+  font-size: 0.98em;
 }
-.perfilIg p {
+.igCab span {
+  font-size: 0.64em;
+}
+.igBio {
+  padding: 0.7em 0.9em 0;
+}
+.igBio b,
+.igBio p,
+.igBio span {
+  display: block;
   margin: 0;
-  font-size: 1.32em;
-  line-height: 1.4;
+  font-size: 0.92em;
+  line-height: 1.34;
+}
+.igBio p {
   white-space: pre-line;
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 6;
   overflow: hidden;
 }
-.perfilPosts {
-  margin-top: auto;
+.igBio span {
+  color: #00376b;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.igBotones {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5em;
+  padding: 0.9em 0.9em 0.5em;
+}
+.igBotones span {
+  font-size: 0.95em;
+  font-weight: 700;
+  text-align: center;
+  padding: 0.4em 0;
+  border-radius: 0.55em;
+  background: #eff1f4;
+}
+.igBotones span:first-child {
+  background: #0095f6;
+  color: #fff;
+}
+.igSolapas {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 0.4em;
+  justify-items: center;
+  color: #8e959e;
 }
-.perfilPosts img,
+.igSolapas svg {
+  box-sizing: content-box;
+  padding: 0.5em 1.8em;
+}
+.igSolapas svg:first-child {
+  color: #0c1014;
+  border-bottom: 0.12em solid #0c1014;
+}
+.igFotos {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.12em;
+}
+.igFotos img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+}
 .igGrilla img {
   width: 100%;
   height: auto;
@@ -2062,12 +2139,8 @@ ul.b li::before {
     gap: 2.4em;
   }
   .marcaPar {
-    gap: 1.4em;
-  }
-  .telefono {
-    width: 13em;
-    height: 26em;
-    border-radius: 1.2em;
+    gap: 1.2em;
+    justify-content: center;
   }
   .igGrilla {
     grid-template-columns: repeat(4, 1fr);

@@ -116,7 +116,7 @@ export function Informe({
     conPauta(results.meta_ads)
       ? ["meta_ads", (pg) => <MetaAds empresa={empresa} pg={pg} pauta={results.meta_ads!} noVistos={noVistos(empresa, results, "meta_ads")} explicar={!results.captacion && !hechos?.consultas} />]
       : null,
-    results.marca ? ["marca", (pg) => <Marca empresa={empresa} pg={pg} bloque={results.marca!} />] : null,
+    results.marca ? ["marca", (pg) => <Marca empresa={empresa} pg={pg} bloque={results.marca!} perfilIg={hechos?.instagram ?? null} />] : null,
     results.marca ? ["instagram", (pg) => <Instagram empresa={empresa} pg={pg} bloque={results.marca!} />] : null,
     results.redes_ficha
       ? [

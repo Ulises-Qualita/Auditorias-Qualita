@@ -38,9 +38,9 @@ describe("el campo Instagram", () => {
 
 describe("consultarInstagram", () => {
   it("ordena por fecha, no toma los me gusta ocultos como número y achica las imágenes", async () => {
-    perfil = [{ username: "acme", followersCount: 1200, postsCount: 40, latestPosts: [post(400), post(2, { likesCount: -1, type: "Sidecar" }), post(10)] }];
+    perfil = [{ username: "acme", followersCount: 1200, followsCount: 80, postsCount: 40, latestPosts: [post(400), post(2, { likesCount: -1, type: "Sidecar" }), post(10)] }];
     const r = (await consultarInstagram("@acme"))!;
-    expect(r.facts).toMatchObject({ estado: "visto", seguidores: 1200, ritmo: { ultimos30: 2, esMinimo: false, diasDesdeUltima: 2 } });
+    expect(r.facts).toMatchObject({ estado: "visto", seguidores: 1200, seguidos: 80, ritmo: { ultimos30: 2, esMinimo: false, diasDesdeUltima: 2 } });
     expect(r.facts.posts.map((p) => [p.tipo, p.meGusta])).toEqual([["carrusel", null], ["imagen", 5], ["imagen", 5]]);
     expect(r.imagenes.posts[0]?.mini).toMatch(/^data:image\/webp;base64,/);
     expect(hayQueLeerMarca(r)).toBe(true);

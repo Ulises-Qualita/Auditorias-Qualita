@@ -68,6 +68,16 @@ export type HechosInforme = {
   /** Qué les falta a las páginas leídas del sitio principal. null si se
    *  leyeron muy pocas para decir algo. */
   paginas: { leidas: number; sinDescripcion: number; sinH1: number } | null;
+  /** Los números y el link que muestra su perfil de Instagram. null si no se
+   *  pudo ver. */
+  instagram: PerfilInstagram | null;
+};
+
+export type PerfilInstagram = {
+  publicaciones: number | null;
+  seguidores: number | null;
+  seguidos: number | null;
+  link: string | null;
 };
 
 /** Solo cantidades: los ids de las cuentas y los números quedan en la consola. */
@@ -148,6 +158,15 @@ export function extraerHechos(raw: unknown): HechosInforme | null {
     paginas: proyectarPaginas(f.recorrido),
     marca: proyectarMarca(f.mercado?.marca),
     consultas: proyectarConsultas(f.recorrido),
+    instagram:
+      f.instagram?.estado === "visto"
+        ? {
+            publicaciones: f.instagram.publicaciones ?? null,
+            seguidores: f.instagram.seguidores ?? null,
+            seguidos: f.instagram.seguidos ?? null,
+            link: f.instagram.link ?? null,
+          }
+        : null,
   };
 }
 
