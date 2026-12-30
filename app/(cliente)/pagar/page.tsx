@@ -21,6 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const INCLUYE = [
   "Tu sitio, tus vías de contacto y tu medición, revisados página por página.",
   "Cómo aparecés en Google y qué anuncios tenés en Google y en Meta.",
+  "Tu Instagram: qué comunica, qué funciona y qué cambiar.",
   "La comparación con hasta tres competidores.",
   "Qué conviene arreglar primero y por qué.",
 ];
@@ -70,6 +71,9 @@ export default async function PagarPage() {
             consola, en Pagos.
           </p>
         ) : null}
+        <p className={`${s.aviso} ${s.avisoNeutro}`}>
+          Antes de pagar: para hacer la auditoría tu empresa necesita tener <b>sitio web e Instagram</b>.
+        </p>
         <FormPago precio={precio} />
         <Link href="/" className={s.secundario}>
           <span aria-hidden="true">←</span> Volver a la página
